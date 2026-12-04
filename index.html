@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>성적 확인</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#f4f5f2; --card:#fff; --ink:#1d2321; --sub:#5d6662; --line:#dfe3df;
+    --accent:#1f6f5c; --accent-soft:#e3f0eb; --warn:#a15c00; --warn-soft:#fff3e0;
+    --bad:#b3261e; --bad-soft:#fdecea; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5}
+  header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .bar{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .bar h1{font-size:17px;margin:0;font-weight:700;flex:1}
+  .who{font-size:13px;color:var(--sub);text-align:right}
+  main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .muted{color:var(--sub);font-size:13px}
+  button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  button:hover{border-color:#b9c2bd}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.07)}
+  button.danger{color:var(--bad)}
+  button:disabled{opacity:.5;cursor:default}
+  button.small{padding:4px 10px;font-size:13px}
+  input[type=text],select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+  label.field{display:block;margin-bottom:12px}
+  label.field span{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:180px}
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .login{max-width:420px;margin:60px auto}
+  .login .card{padding:32px 24px}
+  .gbtn{width:100%;justify-content:center;padding:12px;font-size:16px}
+  .notice{border-radius:8px;padding:10px 12px;font-size:14px;margin:12px 0}
+  .notice.warn{background:var(--warn-soft);color:var(--warn)}
+  .notice.bad{background:var(--bad-soft);color:var(--bad)}
+  .notice.ok{background:var(--accent-soft);color:var(--accent)}
+  .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .tabs button{border:none;background:none;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--sub)}
+  .tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--sub);font-weight:600}
+  .tbl-wrap{overflow-x:auto;max-height:480px;overflow-y:auto}
+  .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .pill.ok{background:var(--accent-soft);color:var(--accent)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.off{background:#eceeec;color:var(--sub)}
+  .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:28px;text-align:center;cursor:pointer;color:var(--sub)}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .progress{height:8px;background:#eceeec;border-radius:99px;overflow:hidden;margin:10px 0}
+  .progress div{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .list-item{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .list-item:last-child{border-bottom:none}
+  .list-item .t{flex:1}
+  .list-item .t b{display:block;font-size:15px}
+  .modal{position:fixed;inset:0;background:#3a403e;z-index:20;display:flex;flex-direction:column}
+  .modal .mhead{background:var(--card);padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .modal .mhead b{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal .mbody{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+  .modal canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);max-width:100%;height:auto}
+  .zoom{display:flex;gap:4px}
+  .vhint{background:var(--card);text-align:center;font-size:12px;color:var(--sub);padding:6px}
+  .stat{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px}
+  .stat div{font-size:13px;color:var(--sub)}
+  .stat b{color:var(--ink);font-size:16px;margin-left:4px}
+  .demo-banner{background:#fff6d6;color:#6b5300;text-align:center;font-size:13px;padding:6px}
+</style>
+</head>
+<body>
+<div id="demoBanner" class="demo-banner hidden">연습용 데모 모드입니다. 새로고침하면 올린 자료가 사라집니다. (config.js에 Firebase 설정을 넣으면 실제 모드로 바뀝니다)</div>
+<header>
+  <div class="bar">
+    <h1 id="siteTitle">성적 확인</h1>
+    <div class="who" id="who"></div>
+    <button id="btnLogout" class="small hidden">로그아웃</button>
+  </div>
+</header>
+
+<main>
+  <!-- 로딩 -->
+  <div id="vLoading" class="center muted" style="padding:60px 0">불러오는 중…</div>
+
+  <!-- 로그인 -->
+  <section id="vLogin" class="login hidden">
+    <div class="card center">
+      <h2 style="font-size:20px;margin-bottom:6px">성적 확인</h2>
+      <p class="muted" style="margin:0 0 20px">학교 구글 계정으로 로그인하면<br>본인 성적만 볼 수 있어요.</p>
+      <div id="inappWarn" class="notice warn hidden" style="text-align:left">
+        앱 안의 브라우저에서는 구글 로그인이 막혀 있어요.<br>
+        오른쪽 위 메뉴에서 <b>“다른 브라우저로 열기”</b>를 누르거나, 주소를 복사해 크롬·사파리에서 열어 주세요.
+        <div style="margin-top:8px"><button class="small" id="btnCopyUrl">주소 복사</button></div>
+      </div>
+      <div id="demoLogin" class="hidden" style="text-align:left">
+        <label class="field"><span>데모 로그인: 계정 입력</span>
+          <input type="text" id="demoEmail" placeholder="예: 2024016@yanggok.hs.kr"></label>
+        <div class="row" style="margin-bottom:10px">
+          <button class="small" id="demoAsTeacher">교사 계정 넣기</button>
+          <button class="small" id="demoAsStudent">학생 예시 넣기</button>
+        </div>
+      </div>
+      <button class="primary gbtn" id="btnLogin">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Google 계정으로 로그인
+      </button>
+      <p class="muted" id="domainHint" style="margin:14px 0 0"></p>
+      <div id="loginErr" class="notice bad hidden" style="text-align:left"></div>
+    </div>
+  </section>
+
+  <!-- 학생 화면 -->
+  <section id="vStudent" class="hidden">
+    <div class="card">
+      <h2 id="stuHello">내 성적</h2>
+      <div id="stuNotice"></div>
+      <div id="stuList"></div>
+    </div>
+  </section>
+
+  <!-- 교사 화면 -->
+  <section id="vTeacher" class="hidden">
+    <div class="tabs">
+      <button data-tab="upload" class="on">성적 올리기</button>
+      <button data-tab="batches">올린 자료</button>
+      <button data-tab="roster">학생 명단</button>
+    </div>
+
+    <!-- 성적 올리기 -->
+    <div id="tUpload">
+      <div class="card">
+        <h2>1. PDF 선택</h2>
+        <p class="muted" style="margin-top:0">나이스에서 내려받은 <b>학생별</b> 정오표·성적표 PDF를 올려 주세요. 각 페이지의 “3학년 8반 1번 이름”을 읽어 학생별로 나눕니다.</p>
+        <div class="drop" id="pdfDrop">여기를 눌러 PDF 선택 (또는 끌어다 놓기)
+          <input type="file" id="pdfInput" accept="application/pdf" class="hidden"></div>
+        <div id="anaMsg"></div>
+      </div>
+
+      <div class="card hidden" id="anaCard">
+        <h2>2. 확인 후 올리기</h2>
+        <div class="row">
+          <label class="field"><span>제목 (학생에게 보이는 이름)</span><input type="text" id="upTitle"></label>
+          <label class="field" style="max-width:200px"><span>종류</span>
+            <select id="upKind"><option>정오표</option><option>성적표</option><option>학기말 성적</option><option>기타</option></select></label>
+        </div>
+        <div class="stat" id="anaStat"></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th><input type="checkbox" id="chkAll" checked></th><th>반</th><th>번호</th><th>PDF 이름</th><th>명단 이름</th><th>계정</th><th>쪽</th><th>상태</th></tr></thead>
+          <tbody id="anaBody"></tbody>
+        </table></div>
+        <label style="display:flex;align-items:center;gap:8px;margin:14px 0 4px">
+          <input type="checkbox" id="upVisible"> 올리자마자 학생에게 공개하기 <span class="muted">(체크 안 하면 ‘올린 자료’에서 나중에 공개)</span></label>
+        <div class="progress hidden" id="upProg"><div></div></div>
+        <div id="upMsg"></div>
+        <div style="margin-top:12px"><button class="primary" id="btnUpload">선택한 학생 올리기</button></div>
+      </div>
+    </div>
+
+    <!-- 올린 자료 -->
+    <div id="tBatches" class="hidden">
+      <div class="card">
+        <h2>올린 자료</h2>
+        <div id="batchList" class="muted">불러오는 중…</div>
+      </div>
+      <div class="card hidden" id="batchDetail">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <h2 style="margin:0;flex:1" id="bdTitle"></h2>
+          <button class="small" id="bdClose">닫기</button>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>반</th><th>번호</th><th>이름</th><th>계정</th><th></th></tr></thead>
+          <tbody id="bdBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- 학생 명단 -->
+    <div id="tRoster" class="hidden">
+      <div class="card">
+        <h2>현재 등록된 명단</h2>
+        <div id="rosterNow" class="muted">불러오는 중…</div>
+      </div>
+      <div class="card">
+        <h2>명단 올리기 (엑셀)</h2>
+        <p class="muted" style="margin-top:0">‘반 / 학번 / 이름 / 구글계정’ 열이 있는 엑셀 파일을 올리고, 쓸 학년 시트만 고르세요. 같은 계정은 새 내용으로 덮어씁니다.</p>
+        <div class="drop" id="xlsDrop">여기를 눌러 엑셀 선택
+          <input type="file" id="xlsInput" accept=".xlsx,.xls" class="hidden"></div>
+        <div id="xlsSheets" style="margin-top:12px"></div>
+        <div class="progress hidden" id="rosProg"><div></div></div>
+        <div id="rosMsg"></div>
+        <button class="primary hidden" id="btnSaveRoster" style="margin-top:8px">선택한 시트 명단 저장</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- PDF 보기 -->
+<div class="modal hidden" id="viewer">
+  <div class="mhead">
+    <button class="small" id="vClose">← 닫기</button>
+    <b id="vTitle"></b>
+    <div class="zoom"><button class="small" id="vOut">－</button><button class="small" id="vIn">＋</button></div>
+    <a class="btn small" id="vDown" download>저장</a>
+  </div>
+  <div class="mbody" id="vBody"></div>
+  <div class="vhint">글씨가 작으면 ＋ 버튼이나 두 손가락으로 확대하세요</div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script type="module">
+import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs";
+const PDFJS_BASE = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/";
+pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + "build/pdf.worker.min.mjs";
+const PDF_OPTS = { cMapUrl: PDFJS_BASE + "cmaps/", cMapPacked: true, standardFontDataUrl: PDFJS_BASE + "standard_fonts/" };
+
+const CFG = window.APP_CONFIG;
+const DOMAIN = CFG.schoolDomain.toLowerCase();
+const TEACHERS = CFG.teachers.map(s => s.trim().toLowerCase());
+const DEMO = new URLSearchParams(location.search).has("demo") || !CFG.firebase.apiKey;
+const MAX_DOC = 950000; // Firestore 문서 한도(약 1MB) 안쪽
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const show = (el, on = true) => (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on);
+const notice = (kind, html) => `<div class="notice ${kind}">${html}</div>`;
+const isTeacher = e => TEACHERS.includes(e);
+const fmtDate = d => d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}` : "";
+const rosterKey = (g, c, n) => `${+g}-${+c}-${+n}`;
+
+document.title = CFG.siteTitle;
+$("#siteTitle").textContent = CFG.siteTitle;
+$("#domainHint").textContent = `@${DOMAIN} 계정만 로그인할 수 있어요.`;
+
+/* ---------- 앱 안 브라우저(카카오톡 등) 처리 ---------- */
+const ua = navigator.userAgent;
+if (/KAKAOTALK/i.test(ua)) {
+  location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+}
+if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|everytimeApp|band/i.test(ua)) show("#inappWarn");
+$("#btnCopyUrl").onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); $("#btnCopyUrl").textContent = "복사됨!"; }
+  catch { prompt("아래 주소를 복사하세요", location.href); }
+};
+
+/* ---------- 저장소: Firebase ---------- */
+async function makeFirebase() {
+  const V = "10.12.2";
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const app = initializeApp(CFG.firebase);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  const provider = new A.GoogleAuthProvider();
+  provider.setCustomParameters({ hd: DOMAIN, prompt: "select_account" });
+  const col = n => F.collection(db, n);
+  const toDate = t => t?.toDate ? t.toDate() : null;
+  async function inChunks(items, size, fn) {
+    for (let i = 0; i < items.length; i += size) {
+      const b = F.writeBatch(db);
+      items.slice(i, i + size).forEach(x => fn(b, x));
+      await b.commit();
+    }
+  }
+  return {
+    onAuth: cb => A.onAuthStateChanged(auth, u => cb(u ? { email: u.email.toLowerCase(), name: u.displayName } : null)),
+    signIn: () => A.signInWithPopup(auth, provider),
+    signOut: () => A.signOut(auth),
+    async rosterAll() { const s = await F.getDocs(col("roster")); return s.docs.map(d => ({ email: d.id, ...d.data() })); },
+    async rosterMe(email) { const d = await F.getDoc(F.doc(db, "roster", email)); return d.exists() ? d.data() : null; },
+    async saveRoster(list, prog) {
+      let done = 0;
+      await inChunks(list, 400, (b, r) => { const { email, ...rest } = r; b.set(F.doc(db, "roster", email), rest); });
+      prog?.(list.length, list.length);
+    },
+    async createBatch(meta) { const ref = await F.addDoc(col("batches"), { ...meta, createdAt: F.serverTimestamp() }); return ref.id; },
+    async updateBatch(id, data) { await F.updateDoc(F.doc(db, "batches", id), data); },
+    async addReport(meta, b64) {
+      const ref = F.doc(col("reports"));
+      const b = F.writeBatch(db);
+      b.set(ref, { ...meta, createdAt: F.serverTimestamp() });
+      b.set(F.doc(db, "reportFiles", ref.id), { email: meta.email, pdf: b64 });
+      await b.commit();
+    },
+    async listBatches() {
+      const s = await F.getDocs(col("batches"));
+      return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: toDate(d.data().createdAt) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    },
+    async batchReports(batchId) {
+      const s = await F.getDocs(F.query(col("reports"), F.where("batchId", "==", batchId)));
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    },
+    async setVisible(batchId, visible) {
+      const reps = await this.batchReports(batchId);
+      await inChunks(reps, 400, (b, r) => b.update(F.doc(db, "reports", r.id), { visible }));
+      await F.updateDoc(F.doc(db, "batches", batchId), { visible });
+    },
+    async deleteBatch(batchId) {
+      const reps = await this.batchReports(batchId);
+      await inChunks(reps, 200, (b, r) => { b.delete(F.doc(db, "reports", r.id)); b.delete(F.doc(db, "reportFiles", r.id)); });
+      await F.deleteDoc(F.doc(db, "batches", batchId));
+    },
+    async myReports(email) {
+      const s = await F.getDocs(F.query(col("reports"), F.where("email", "==", email), F.where("visible", "==", true)));
+      return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: toDate(d.data().createdAt) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    },
+    async getFile(id) { const d = await F.getDoc(F.doc(db, "reportFiles", id)); return d.exists() ? d.data().pdf : null; },
+  };
+}
+
+/* ---------- 저장소: 데모(메모리) ---------- */
+function makeDemo() {
+  const roster = new Map(), batches = new Map(), reports = new Map(), files = new Map();
+  let user = null, cb = () => {}, seq = 0;
+  const id = () => "d" + (++seq);
+  return {
+    onAuth(f) { cb = f; f(user); },
+    async signIn() {
+      const e = $("#demoEmail").value.trim().toLowerCase();
+      if (!e.endsWith("@" + DOMAIN)) throw new Error(`@${DOMAIN} 계정만 로그인할 수 있어요.`);
+      user = { email: e, name: e }; cb(user);
+    },
+    async signOut() { user = null; cb(null); },
+    async rosterAll() { return [...roster].map(([email, r]) => ({ email, ...r })); },
+    async rosterMe(e) { return roster.get(e) || null; },
+    async saveRoster(list) { list.forEach(({ email, ...r }) => roster.set(email, r)); },
+    async createBatch(m) { const k = id(); batches.set(k, { ...m, createdAt: new Date() }); return k; },
+    async updateBatch(k, d) { Object.assign(batches.get(k), d); },
+    async addReport(m, b64) { const k = id(); reports.set(k, { ...m, createdAt: new Date() }); files.set(k, b64); },
+    async listBatches() { return [...batches].map(([k, b]) => ({ id: k, ...b })).reverse(); },
+    async batchReports(bid) { return [...reports].filter(([, r]) => r.batchId === bid).map(([k, r]) => ({ id: k, ...r })); },
+    async setVisible(bid, v) { for (const r of reports.values()) if (r.batchId === bid) r.visible = v; batches.get(bid).visible = v; },
+    async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); } batches.delete(bid); },
+    async myReports(e) { return [...reports].filter(([, r]) => r.email === e && r.visible).map(([k, r]) => ({ id: k, ...r })).reverse(); },
+    async getFile(k) { return files.get(k) || null; },
+  };
+}
+
+/* ---------- PDF 유틸 ---------- */
+function b64FromBytes(u8) {
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function bytesFromB64(b64) {
+  const s = atob(b64), u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8;
+}
+async function pageTexts(bytes) {
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice(), ...PDF_OPTS }).promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const tc = await (await doc.getPage(i)).getTextContent();
+    out.push(tc.items.map(x => x.str + (x.hasEOL ? "\n" : " ")).join(""));
+  }
+  return out;
+}
+const STU_RE = /(?<!\d)(\d)\s*학년\s*(\d{1,2})\s*반\s*(\d{1,2})\s*번\s*([^\s※]+)/;
+
+/* ---------- 상태 ---------- */
+let store, me = null, rosterCache = null;
+
+/* ---------- 로그인 ---------- */
+$("#btnLogin").onclick = async () => {
+  show("#loginErr", false);
+  try { await store.signIn(); }
+  catch (e) {
+    if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") return;
+    $("#loginErr").textContent = "로그인하지 못했어요: " + (e?.message || e);
+    show("#loginErr");
+  }
+};
+$("#btnLogout").onclick = () => store.signOut();
+
+async function onUser(u) {
+  ["#vLoading", "#vLogin", "#vStudent", "#vTeacher"].forEach(s => show(s, false));
+  show("#btnLogout", !!u);
+  me = u;
+  if (!u) { $("#who").textContent = ""; show("#vLogin"); return; }
+  if (!u.email.endsWith("@" + DOMAIN)) {
+    await store.signOut();
+    $("#loginErr").textContent = `@${DOMAIN} 학교 계정으로 로그인해 주세요. (지금 계정: ${u.email})`;
+    show("#loginErr");
+    return;
+  }
+  $("#who").innerHTML = esc(u.email) + (isTeacher(u.email) ? "<br><b>교사</b>" : "");
+  if (isTeacher(u.email)) { show("#vTeacher"); openTab("upload"); }
+  else { show("#vStudent"); loadStudent(); }
+}
+
+/* ---------- 학생 화면 ---------- */
+async function loadStudent() {
+  $("#stuList").innerHTML = `<p class="muted">불러오는 중…</p>`;
+  $("#stuNotice").innerHTML = "";
+  try {
+    const [info, list] = await Promise.all([store.rosterMe(me.email), store.myReports(me.email)]);
+    $("#stuHello").textContent = info ? `${info.grade}학년 ${info.cls}반 ${info.num}번 ${info.name}` : "내 성적";
+    if (!info) $("#stuNotice").innerHTML = notice("warn", "명단에 등록되지 않은 계정이에요. 담임선생님께 문의해 주세요.");
+    if (!list.length) { $("#stuList").innerHTML = `<p class="muted">아직 공개된 성적이 없어요.</p>`; return; }
+    $("#stuList").innerHTML = list.map(r => `
+      <div class="list-item">
+        <div class="t"><b>${esc(r.title)}</b><span class="muted">${esc(r.kind)} · ${fmtDate(r.createdAt)}</span></div>
+        <button class="primary" data-open="${esc(r.id)}">보기</button>
+      </div>`).join("");
+    $("#stuList").querySelectorAll("[data-open]").forEach(b => {
+      const r = list.find(x => x.id === b.dataset.open);
+      b.onclick = () => openViewer(r.id, r.title);
+    });
+  } catch (e) {
+    $("#stuList").innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e));
+  }
+}
+
+/* ---------- PDF 보기 ---------- */
+let viewerDoc = null, viewerScale = 1, viewerUrl = null;
+async function openViewer(reportId, title) {
+  show("#viewer"); document.body.style.overflow = "hidden";
+  $("#vTitle").textContent = title;
+  $("#vBody").innerHTML = `<p class="center" style="color:#fff">불러오는 중…</p>`;
+  try {
+    const b64 = await store.getFile(reportId);
+    if (!b64) throw new Error("파일이 없어요.");
+    const bytes = bytesFromB64(b64);
+    if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+    viewerUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    $("#vDown").href = viewerUrl;
+    $("#vDown").download = title.replace(/[\\/:*?"<>|]/g, "_") + ".pdf";
+    viewerDoc = await pdfjsLib.getDocument({ data: bytes, ...PDF_OPTS }).promise;
+    viewerScale = 1;
+    await renderViewer();
+  } catch (e) {
+    $("#vBody").innerHTML = notice("bad", "열지 못했어요: " + esc(e.message || e));
+  }
+}
+async function renderViewer() {
+  const body = $("#vBody"); body.innerHTML = "";
+  const avail = Math.min(body.clientWidth - 24, 1100);
+  const dpr = window.devicePixelRatio || 1;
+  for (let i = 1; i <= viewerDoc.numPages; i++) {
+    const page = await viewerDoc.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const cssW = avail * viewerScale;
+    let px = (cssW / base.width) * dpr;
+    // 휴대폰 캔버스 크기 한도(약 1600만 화소) 안으로
+    const maxPx = Math.sqrt(16e6 / (base.width * base.height));
+    px = Math.min(px, maxPx, 8000 / base.width);
+    const vp = page.getViewport({ scale: px });
+    const c = document.createElement("canvas");
+    c.width = vp.width; c.height = vp.height;
+    c.style.width = cssW + "px"; c.style.maxWidth = "none";
+    body.appendChild(c);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  }
+}
+$("#vClose").onclick = () => { show("#viewer", false); document.body.style.overflow = ""; viewerDoc = null; };
+$("#vIn").onclick = () => { if (viewerDoc && viewerScale < 3) { viewerScale *= 1.25; renderViewer(); } };
+$("#vOut").onclick = () => { if (viewerDoc && viewerScale > 0.5) { viewerScale /= 1.25; renderViewer(); } };
+
+/* ---------- 교사: 탭 ---------- */
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => openTab(b.dataset.tab));
+function openTab(t) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  show("#tUpload", t === "upload"); show("#tBatches", t === "batches"); show("#tRoster", t === "roster");
+  if (t === "batches") loadBatches();
+  if (t === "roster") loadRosterNow();
+}
+async function getRoster(force) {
+  if (!rosterCache || force) rosterCache = await store.rosterAll();
+  return rosterCache;
+}
+function dropZone(zone, input, onFile) {
+  zone.onclick = () => input.click();
+  input.onchange = () => { if (input.files[0]) onFile(input.files[0]); input.value = ""; };
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("over"); };
+  zone.ondragleave = () => zone.classList.remove("over");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("over"); if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); };
+}
+
+/* ---------- 교사: 성적 올리기 ---------- */
+let ana = null; // { bytes, groups, fileName }
+dropZone($("#pdfDrop"), $("#pdfInput"), analyzePdf);
+
+async function analyzePdf(file) {
+  show("#anaCard", false); ana = null;
+  $("#anaMsg").innerHTML = notice("ok", `‘${esc(file.name)}’ 읽는 중…`);
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const [texts, roster] = await Promise.all([pageTexts(bytes), getRoster(true)]);
+    if (!roster.length) { $("#anaMsg").innerHTML = notice("bad", "등록된 학생 명단이 없어요. 먼저 ‘학생 명단’ 탭에서 명단을 올려 주세요."); return; }
+    const byKey = new Map(roster.map(r => [rosterKey(r.grade, r.cls, r.num), r]));
+    const groups = [], orphan = [];
+    texts.forEach((t, i) => {
+      const m = t.match(STU_RE);
+      const last = groups[groups.length - 1];
+      if (m) {
+        const key = rosterKey(m[1], m[2], m[3]);
+        if (last && last.key === key) last.pages.push(i);
+        else groups.push({ key, grade: +m[1], cls: +m[2], num: +m[3], pdfName: m[4], pages: [i] });
+      } else if (last) last.pages.push(i);
+      else orphan.push(i + 1);
+    });
+    if (!groups.length) { $("#anaMsg").innerHTML = notice("bad", "PDF에서 ‘○학년 ○반 ○번 이름’을 찾지 못했어요. 학생별로 출력된 PDF인지 확인해 주세요."); return; }
+    groups.forEach(g => {
+      const r = byKey.get(g.key);
+      g.email = r?.email || ""; g.rosterName = r?.name || "";
+      g.status = !r ? "none" : (r.name.replace(/\s/g, "") === g.pdfName.replace(/\s/g, "") ? "ok" : "mismatch");
+      g.checked = g.status === "ok";
+    });
+    ana = { bytes, groups, fileName: file.name };
+
+    // 제목 자동 채우기
+    const all = texts.join("\n");
+    const term = (all.match(/(\d{4})\s*학년도\s*(\d)\s*학기/) || []);
+    const exam = (all.match(/고사\s*:\s*([^\n]+?)\s*(?:\n|\d{4}\.)/) || [])[1] || "";
+    const kind = /정오표/.test(all) ? "정오표" : /학기말|학업성적/.test(all) ? "학기말 성적" : /성적/.test(all) ? "성적표" : "기타";
+    $("#upKind").value = kind;
+    $("#upTitle").value = [term[1] ? `${term[1]}학년도 ${term[2]}학기` : "", exam.trim(), kind === "기타" ? "" : kind].filter(Boolean).join(" ");
+
+    const cnt = s => groups.filter(g => g.status === s).length;
+    const classes = [...new Set(groups.map(g => `${g.grade}학년 ${g.cls}반`))];
+    $("#anaStat").innerHTML = `<div>대상<b>${esc(classes.join(", "))}</b></div><div>학생<b>${groups.length}명</b></div>
+      <div>일치<b>${cnt("ok")}</b></div><div>이름 다름<b>${cnt("mismatch")}</b></div><div>명단 없음<b>${cnt("none")}</b></div>`;
+    renderAnaTable();
+    $("#anaMsg").innerHTML = orphan.length ? notice("warn", `학생 정보를 찾지 못한 앞쪽 페이지(${orphan.join(", ")}쪽)는 제외했어요.`) : "";
+    $("#upMsg").innerHTML = ""; show("#upProg", false);
+    $("#upVisible").checked = false;
+    show("#anaCard");
+  } catch (e) {
+    console.error(e);
+    $("#anaMsg").innerHTML = notice("bad", "PDF를 읽지 못했어요: " + esc(e.message || e));
+  }
+}
+function renderAnaTable() {
+  const label = { ok: ["ok", "일치"], mismatch: ["warn", "이름 다름"], none: ["bad", "명단 없음"] };
+  $("#anaBody").innerHTML = ana.groups.map((g, i) => `
+    <tr>
+      <td><input type="checkbox" data-i="${i}" ${g.checked ? "checked" : ""} ${g.status === "none" ? "disabled" : ""}></td>
+      <td>${g.cls}</td><td>${g.num}</td><td>${esc(g.pdfName)}</td><td>${esc(g.rosterName)}</td>
+      <td class="muted">${esc(g.email)}</td><td>${g.pages.map(p => p + 1).join(",")}</td>
+      <td><span class="pill ${label[g.status][0]}">${label[g.status][1]}</span></td>
+    </tr>`).join("");
+  $("#anaBody").querySelectorAll("input[data-i]").forEach(c => c.onchange = () => { ana.groups[+c.dataset.i].checked = c.checked; });
+  $("#chkAll").checked = ana.groups.every(g => g.checked || g.status === "none");
+}
+$("#chkAll").onchange = e => { ana?.groups.forEach(g => { if (g.status !== "none") g.checked = e.target.checked; }); renderAnaTable(); };
+
+$("#btnUpload").onclick = async () => {
+  if (!ana) return;
+  const sel = ana.groups.filter(g => g.checked && g.email);
+  const title = $("#upTitle").value.trim();
+  if (!title) { $("#upMsg").innerHTML = notice("bad", "제목을 입력해 주세요."); return; }
+  if (!sel.length) { $("#upMsg").innerHTML = notice("bad", "올릴 학생을 한 명 이상 골라 주세요."); return; }
+  const visible = $("#upVisible").checked;
+  const kind = $("#upKind").value;
+  const classes = [...new Set(sel.map(g => `${g.grade}학년 ${g.cls}반`))];
+  $("#btnUpload").disabled = true; show("#upProg");
+  const bar = $("#upProg div"); bar.style.width = "0";
+  const fails = [];
+  try {
+    const src = await PDFLib.PDFDocument.load(ana.bytes);
+    const batchId = await store.createBatch({ title, kind, classes, count: 0, visible, fileName: ana.fileName, uploader: me.email });
+    let ok = 0;
+    for (let i = 0; i < sel.length; i++) {
+      const g = sel[i];
+      $("#upMsg").innerHTML = `<p class="muted">${i + 1} / ${sel.length} · ${esc(g.rosterName)} 올리는 중…</p>`;
+      try {
+        const out = await PDFLib.PDFDocument.create();
+        (await out.copyPages(src, g.pages)).forEach(p => out.addPage(p));
+        const b64 = b64FromBytes(await out.save());
+        if (b64.length > MAX_DOC) throw new Error("파일이 너무 커요");
+        await store.addReport({ batchId, email: g.email, grade: g.grade, cls: g.cls, num: g.num, name: g.rosterName,
+          title, kind, visible, pages: g.pages.length }, b64);
+        ok++;
+      } catch (e) { fails.push(`${g.cls}반 ${g.num}번 ${g.rosterName} (${e.message || e})`); }
+      bar.style.width = ((i + 1) / sel.length * 100) + "%";
+    }
+    await store.updateBatch(batchId, { count: ok });
+    $("#upMsg").innerHTML = notice(fails.length ? "warn" : "ok",
+      `${ok}명 올렸어요. ${visible ? "학생에게 바로 공개됐어요." : "아직 비공개예요. ‘올린 자료’ 탭에서 공개할 수 있어요."}` +
+      (fails.length ? `<br>실패: ${fails.map(esc).join(", ")}` : ""));
+  } catch (e) {
+    $("#upMsg").innerHTML = notice("bad", "올리지 못했어요: " + esc(e.message || e));
+  } finally { $("#btnUpload").disabled = false; }
+};
+
+/* ---------- 교사: 올린 자료 ---------- */
+async function loadBatches() {
+  show("#batchDetail", false);
+  const box = $("#batchList");
+  box.innerHTML = "불러오는 중…";
+  try {
+    const list = await store.listBatches();
+    if (!list.length) { box.innerHTML = `<p class="muted">아직 올린 자료가 없어요.</p>`; return; }
+    box.innerHTML = `<div class="tbl-wrap"><table>
+      <thead><tr><th>제목</th><th>대상</th><th>인원</th><th>올린 날</th><th>상태</th><th></th></tr></thead>
+      <tbody>${list.map(b => `<tr>
+        <td><b>${esc(b.title)}</b><br><span class="muted">${esc(b.kind)}</span></td>
+        <td>${esc((b.classes || []).join(", "))}</td><td>${b.count ?? ""}</td><td>${fmtDate(b.createdAt)}</td>
+        <td><span class="pill ${b.visible ? "ok" : "off"}">${b.visible ? "공개" : "비공개"}</span></td>
+        <td style="white-space:nowrap">
+          <button class="small" data-vis="${b.id}">${b.visible ? "비공개로" : "공개하기"}</button>
+          <button class="small" data-det="${b.id}">학생 목록</button>
+          <button class="small danger" data-del="${b.id}">삭제</button>
+        </td></tr>`).join("")}</tbody></table></div>`;
+    const find = id => list.find(b => b.id === id);
+    box.querySelectorAll("[data-vis]").forEach(btn => btn.onclick = async () => {
+      const b = find(btn.dataset.vis); btn.disabled = true; btn.textContent = "바꾸는 중…";
+      try { await store.setVisible(b.id, !b.visible); } catch (e) { alert("바꾸지 못했어요: " + (e.message || e)); }
+      loadBatches();
+    });
+    box.querySelectorAll("[data-del]").forEach(btn => btn.onclick = async () => {
+      const b = find(btn.dataset.del);
+      if (!confirm(`‘${b.title}’ (${(b.classes || []).join(", ")}) 자료를 삭제할까요?\n학생들도 더 이상 볼 수 없게 됩니다.`)) return;
+      btn.disabled = true; btn.textContent = "삭제 중…";
+      try { await store.deleteBatch(b.id); } catch (e) { alert("삭제하지 못했어요: " + (e.message || e)); }
+      loadBatches();
+    });
+    box.querySelectorAll("[data-det]").forEach(btn => btn.onclick = () => showBatchDetail(find(btn.dataset.det)));
+  } catch (e) { box.innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)); }
+}
+async function showBatchDetail(b) {
+  show("#batchDetail");
+  $("#bdTitle").textContent = `${b.title} · ${(b.classes || []).join(", ")}`;
+  $("#bdBody").innerHTML = `<tr><td colspan="5" class="muted">불러오는 중…</td></tr>`;
+  const reps = (await store.batchReports(b.id)).sort((x, y) => x.cls - y.cls || x.num - y.num);
+  $("#bdBody").innerHTML = reps.map(r => `<tr><td>${r.cls}</td><td>${r.num}</td><td>${esc(r.name)}</td>
+    <td class="muted">${esc(r.email)}</td><td><button class="small" data-pv="${r.id}">미리보기</button></td></tr>`).join("");
+  $("#bdBody").querySelectorAll("[data-pv]").forEach(btn => {
+    const r = reps.find(x => x.id === btn.dataset.pv);
+    btn.onclick = () => openViewer(r.id, `${r.title} - ${r.name}`);
+  });
+  $("#batchDetail").scrollIntoView({ behavior: "smooth" });
+}
+$("#bdClose").onclick = () => show("#batchDetail", false);
+
+/* ---------- 교사: 학생 명단 ---------- */
+async function loadRosterNow() {
+  const box = $("#rosterNow");
+  box.innerHTML = "불러오는 중…";
+  try {
+    const r = await getRoster(true);
+    if (!r.length) { box.innerHTML = notice("warn", "등록된 학생이 없어요. 아래에서 명단 엑셀을 올려 주세요."); return; }
+    const by = {};
+    r.forEach(x => { const k = `${x.grade}학년`; by[k] ??= new Set(); by[k].add(x.cls); });
+    box.innerHTML = Object.keys(by).sort().map(k => {
+      const n = r.filter(x => `${x.grade}학년` === k).length;
+      return `<div>${k}: <b>${n}명</b> <span class="muted">(${[...by[k]].sort((a, b) => a - b).join(", ")}반)</span></div>`;
+    }).join("");
+  } catch (e) { box.innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)); }
+}
+
+let xlsParsed = null; // { sheetName: [rows] }
+dropZone($("#xlsDrop"), $("#xlsInput"), async file => {
+  $("#rosMsg").innerHTML = ""; show("#btnSaveRoster", false);
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    xlsParsed = {};
+    const warn = [];
+    for (const name of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "" });
+      const h = rows.findIndex(r => r.some(c => String(c).includes("학번")) && r.some(c => String(c).includes("이름")));
+      if (h < 0) continue;
+      const head = rows[h].map(c => String(c));
+      const ci = k => head.findIndex(c => k.some(x => c.includes(x)));
+      const iSid = ci(["학번"]), iName = ci(["이름", "성명"]), iMail = ci(["계정", "메일", "email", "이메일"]);
+      if (iMail < 0) { warn.push(`${name}: 구글계정 열을 못 찾음`); continue; }
+      const list = [];
+      for (const r of rows.slice(h + 1)) {
+        const sid = String(r[iSid]).trim(), email = String(r[iMail]).trim().toLowerCase(), nm = String(r[iName]).trim();
+        if (!/^\d{4,5}$/.test(sid) || !email) continue;
+        if (!email.endsWith("@" + DOMAIN)) { warn.push(`${nm}(${sid}): 학교 계정이 아님`); continue; }
+        list.push({ email, sid, grade: +sid[0], cls: +sid.slice(1, -2), num: +sid.slice(-2), name: nm });
+      }
+      if (list.length) xlsParsed[name] = list;
+    }
+    const names = Object.keys(xlsParsed);
+    if (!names.length) { $("#xlsSheets").innerHTML = notice("bad", "명단을 찾지 못했어요. ‘학번, 이름, 구글계정’ 열이 있는지 확인해 주세요."); return; }
+    $("#xlsSheets").innerHTML = `<p class="muted" style="margin:0 0 6px">저장할 시트를 고르세요</p>` + names.map(n =>
+      `<label style="display:block;margin:4px 0"><input type="checkbox" data-sheet="${esc(n)}"> ${esc(n)} <span class="muted">(${xlsParsed[n].length}명)</span></label>`
+    ).join("") + (warn.length ? notice("warn", "제외: " + warn.slice(0, 10).map(esc).join(", ") + (warn.length > 10 ? ` 외 ${warn.length - 10}건` : "")) : "");
+    show("#btnSaveRoster");
+  } catch (e) { $("#xlsSheets").innerHTML = notice("bad", "엑셀을 읽지 못했어요: " + esc(e.message || e)); }
+});
+$("#btnSaveRoster").onclick = async () => {
+  const picked = [...document.querySelectorAll("[data-sheet]:checked")].map(c => c.dataset.sheet);
+  if (!picked.length) { $("#rosMsg").innerHTML = notice("bad", "시트를 하나 이상 골라 주세요."); return; }
+  const list = picked.flatMap(n => xlsParsed[n]);
+  $("#btnSaveRoster").disabled = true;
+  $("#rosMsg").innerHTML = `<p class="muted">${list.length}명 저장 중…</p>`;
+  try {
+    await store.saveRoster(list);
+    $("#rosMsg").innerHTML = notice("ok", `${picked.join(", ")} ${list.length}명을 저장했어요.`);
+    loadRosterNow();
+  } catch (e) { $("#rosMsg").innerHTML = notice("bad", "저장하지 못했어요: " + esc(e.message || e)); }
+  finally { $("#btnSaveRoster").disabled = false; }
+};
+
+/* ---------- 시작 ---------- */
+(async () => {
+  try {
+    if (DEMO) {
+      show("#demoBanner"); show("#demoLogin");
+      $("#demoAsTeacher").onclick = () => { $("#demoEmail").value = TEACHERS[0] || ""; };
+      $("#demoAsStudent").onclick = () => { $("#demoEmail").value = "2024016@" + DOMAIN; };
+      $("#btnLogin").lastChild.textContent = " 데모 로그인";
+      store = makeDemo();
+    } else {
+      store = await makeFirebase();
+    }
+    store.onAuth(onUser);
+  } catch (e) {
+    $("#vLoading").innerHTML = notice("bad", "사이트를 시작하지 못했어요: " + esc(e.message || e));
+  }
+})();
+</script>
+</body>
+</html>
