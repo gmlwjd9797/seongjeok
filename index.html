@@ -138,7 +138,7 @@
     <div id="tUpload">
       <div class="card">
         <h2>1. PDF 선택</h2>
-        <p class="muted" style="margin-top:0">나이스에서 내려받은 <b>학생별</b> 정오표·성적표 PDF를 올려 주세요. 각 페이지의 “3학년 8반 1번 이름”을 읽어 학생별로 나눕니다.</p>
+        <p class="muted" style="margin-top:0">나이스에서 내려받은 <b>학생별</b> PDF(정오표, 정기시험·수행평가·학기말 개인별 일람표)를 올려 주세요. “3학년 8반 1번 이름”을 읽어 학생별로 나누고, 한 학생이 여러 쪽이면 자동으로 묶습니다.</p>
         <div class="drop" id="pdfDrop">여기를 눌러 PDF 선택 (또는 끌어다 놓기)
           <input type="file" id="pdfInput" accept="application/pdf" class="hidden"></div>
         <div id="anaMsg"></div>
@@ -149,7 +149,7 @@
         <div class="row">
           <label class="field"><span>제목 (학생에게 보이는 이름)</span><input type="text" id="upTitle"></label>
           <label class="field" style="max-width:200px"><span>종류</span>
-            <select id="upKind"><option>정오표</option><option>성적표</option><option>학기말 성적</option><option>기타</option></select></label>
+            <select id="upKind"><option>정오표</option><option>정기시험 일람표</option><option>수행평가 일람표</option><option>학기말 일람표</option><option>성적표</option><option>기타</option></select></label>
         </div>
         <div class="stat" id="anaStat"></div>
         <div class="tbl-wrap"><table>
@@ -368,7 +368,18 @@ async function pageTexts(bytes) {
   }
   return out;
 }
-const STU_RE = /(?<!\d)(\d)\s*학년\s*(\d{1,2})\s*반\s*(\d{1,2})\s*번\s*([^\s※]+)/;
+// "3학년 8반 1번 홍길동" / "3학년 일반학과 8반 1번 홍길동" 모두 인식
+const STU_RE = /(?<!\d)(\d)\s*학년\s*(?:[^\d\s]+\s*){0,3}?(\d{1,2})\s*반\s*(\d{1,2})\s*번\s*([^\s※]+)/;
+const EMPTY_RE = /조회된\s*데이터가\s*없습니다/;
+// 나이스 양식 → 종류
+function detectKind(all) {
+  if (/정오표/.test(all)) return "정오표";
+  if (/수행평가\s*개인별\s*일람표/.test(all)) return "수행평가 일람표";
+  if (/학기말\s*개인별\s*일람표/.test(all) || /학기말|학업성적/.test(all)) return "학기말 일람표";
+  if (/정기시험\s*개인별\s*일람표/.test(all)) return "정기시험 일람표";
+  if (/성적/.test(all)) return "성적표";
+  return "기타";
+}
 
 /* ---------- 상태 ---------- */
 let store, me = null, rosterCache = null;
@@ -517,6 +528,7 @@ async function analyzePdf(file) {
       const r = byKey.get(g.key);
       g.email = r?.email || ""; g.rosterName = r?.name || "";
       g.status = !r ? "none" : (r.name.replace(/\s/g, "") === g.pdfName.replace(/\s/g, "") ? "ok" : "mismatch");
+      if (r && g.pages.every(p => EMPTY_RE.test(texts[p]))) g.status = "empty";
       g.checked = g.status === "ok";
     });
     ana = { bytes, groups, fileName: file.name };
@@ -524,15 +536,17 @@ async function analyzePdf(file) {
     // 제목 자동 채우기
     const all = texts.join("\n");
     const term = (all.match(/(\d{4})\s*학년도\s*(\d)\s*학기/) || []);
-    const exam = (all.match(/고사\s*:\s*([^\n]+?)\s*(?:\n|\d{4}\.)/) || [])[1] || "";
-    const kind = /정오표/.test(all) ? "정오표" : /학기말|학업성적/.test(all) ? "학기말 성적" : /성적/.test(all) ? "성적표" : "기타";
+    const kind = detectKind(all);
+    const exam = /정오표|정기시험/.test(kind) ? ((all.match(/고사\s*:\s*([^\n]+?)\s*(?:\n|\d{4}\.)/) || [])[1] || "").trim() : "";
     $("#upKind").value = kind;
-    $("#upTitle").value = [term[1] ? `${term[1]}학년도 ${term[2]}학기` : "", exam.trim(), kind === "기타" ? "" : kind].filter(Boolean).join(" ");
+    $("#upTitle").value = [term[1] ? `${term[1]}학년도 ${term[2]}학기` : "", exam, kind === "기타" ? "" : kind]
+      .filter(Boolean).join(" ").replace("정기시험 정기시험", "정기시험");
 
     const cnt = s => groups.filter(g => g.status === s).length;
     const classes = [...new Set(groups.map(g => `${g.grade}학년 ${g.cls}반`))];
     $("#anaStat").innerHTML = `<div>대상<b>${esc(classes.join(", "))}</b></div><div>학생<b>${groups.length}명</b></div>
-      <div>일치<b>${cnt("ok")}</b></div><div>이름 다름<b>${cnt("mismatch")}</b></div><div>명단 없음<b>${cnt("none")}</b></div>`;
+      <div>일치<b>${cnt("ok")}</b></div><div>이름 다름<b>${cnt("mismatch")}</b></div><div>명단 없음<b>${cnt("none")}</b></div>` +
+      (cnt("empty") ? `<div>자료 없음<b>${cnt("empty")}</b></div>` : "");
     renderAnaTable();
     $("#anaMsg").innerHTML = orphan.length ? notice("warn", `학생 정보를 찾지 못한 앞쪽 페이지(${orphan.join(", ")}쪽)는 제외했어요.`) : "";
     $("#upMsg").innerHTML = ""; show("#upProg", false);
@@ -544,7 +558,7 @@ async function analyzePdf(file) {
   }
 }
 function renderAnaTable() {
-  const label = { ok: ["ok", "일치"], mismatch: ["warn", "이름 다름"], none: ["bad", "명단 없음"] };
+  const label = { ok: ["ok", "일치"], mismatch: ["warn", "이름 다름"], none: ["bad", "명단 없음"], empty: ["off", "자료 없음"] };
   $("#anaBody").innerHTML = ana.groups.map((g, i) => `
     <tr>
       <td><input type="checkbox" data-i="${i}" ${g.checked ? "checked" : ""} ${g.status === "none" ? "disabled" : ""}></td>
