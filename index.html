@@ -73,6 +73,42 @@
   .stat{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px}
   .stat div{font-size:13px;color:var(--sub)}
   .stat b{color:var(--ink);font-size:16px;margin-left:4px}
+  input[type=number]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+  /* 서명 패드 */
+  #sigModal{align-items:center;justify-content:center;padding:16px}
+  .sigbox{width:100%;max-width:520px;margin:0}
+  #sigPad{display:block;width:100%;border:2px dashed #b9c2bd;border-radius:10px;background:#fff;touch-action:none;cursor:crosshair}
+  .sig-stmt{font-size:14px;line-height:1.6;background:#f6f7f4;border-radius:8px;padding:10px 12px;margin:0 0 12px}
+  .pill.sign{background:#e8eefc;color:#2a4fa8}
+  /* 서명부 */
+  .sheet-wrap{overflow-x:auto;padding-bottom:20px}
+  .sheet{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:20mm 17mm 12mm;box-shadow:0 2px 12px rgba(0,0,0,.12);color:#000;
+    font-family:"함초롬바탕","HCR Batang","Batang","바탕","Noto Serif KR",serif}
+  .sheet h1{font-size:19pt;text-align:center;text-decoration:underline;text-underline-offset:4px;margin:4mm 0 7mm;font-weight:bold}
+  .sheet .stmt{text-align:center;font-size:10.5pt;font-weight:bold;line-height:1.7;margin:0}
+  .sheet .date{text-align:center;font-size:10.5pt;font-weight:bold;margin:6mm 0 11mm;white-space:pre}
+  .sheet .who{display:flex;justify-content:space-between;font-size:11pt;font-weight:bold;margin:0 1mm 2mm;white-space:pre}
+  table.sg{width:100%;border-collapse:collapse;border:2px solid #000;font-size:11pt;table-layout:fixed;font-family:"맑은 고딕","Malgun Gothic",Pretendard,sans-serif}
+  .sg th,.sg td{border:1px solid #000;text-align:center;padding:0;height:9.2mm;vertical-align:middle}
+  .sg th{height:10mm;font-weight:bold;border-bottom:2px solid #000;font-size:11pt;color:#000}
+  .sheet, .sheet *{color:#000}
+  .sg .mid{border-left:2px solid #000}
+  .sg tr.g5 td{border-bottom:2px solid #000}
+  .sg td.sig{cursor:pointer}
+  .sg td.sig img{max-height:8.4mm;max-width:31mm;display:block;margin:0 auto}
+  .sg td.sig:hover{background:#f3f7f5}
+  .sg .nm{white-space:nowrap;overflow:hidden;font-size:10.5pt}
+  @media print{
+    @page{size:A4 portrait;margin:0}
+    body{background:#fff}
+    body > :not(main){display:none!important}
+    main{padding:0!important;max-width:none!important;margin:0!important}
+    main > :not(#vTeacher), #vTeacher > :not(#tSheet), #tSheet > :not(.sheet-wrap){display:none!important}
+    .sheet-wrap{overflow:visible;padding:0}
+    .sheet{box-shadow:none;margin:0}
+    .sg td.sig:hover{background:none}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
   .demo-banner{background:#fff6d6;color:#6b5300;text-align:center;font-size:13px;padding:6px}
 </style>
 </head>
@@ -131,6 +167,7 @@
     <div class="tabs">
       <button data-tab="upload" class="on">성적 올리기</button>
       <button data-tab="batches">올린 자료</button>
+      <button data-tab="sheet">서명부</button>
       <button data-tab="roster">학생 명단</button>
     </div>
 
@@ -182,6 +219,32 @@
       </div>
     </div>
 
+    <!-- 서명부 -->
+    <div id="tSheet" class="hidden">
+      <div class="card">
+        <h2>학생 확인 서명부</h2>
+        <div class="row">
+          <label class="field"><span>종류</span><select id="shKind">
+            <option value="exam">정기시험</option><option value="perf">수행평가</option><option value="total">학기말 종합성적</option></select></label>
+          <label class="field"><span>학년도</span><input type="number" id="shYear"></label>
+          <label class="field"><span>학기</span><select id="shTerm"><option value="1">1학기</option><option value="2">2학기</option></select></label>
+          <label class="field" id="shRoundWrap"><span>차수</span><select id="shRound"><option value="1">1차</option><option value="2">2차</option></select></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>학년</span><select id="shGrade"></select></label>
+          <label class="field"><span>반</span><select id="shCls"></select></label>
+          <label class="field"><span>날짜 (년)</span><input type="number" id="shDY"></label>
+          <label class="field"><span>날짜 (월)</span><input type="number" id="shDM" min="1" max="12"></label>
+        </div>
+        <label class="field"><span>학생 서명을 가져올 자료 (학생이 이 자료를 보고 서명한 것이 들어갑니다)</span><select id="shBatch"></select></label>
+        <div class="stat" id="shStat"></div>
+        <div id="shUnsigned" class="muted" style="margin-bottom:10px"></div>
+        <button class="primary" id="btnPrint">인쇄 / PDF로 저장</button>
+        <p class="muted" style="margin:10px 0 0">서명 칸을 누르면 ‘위탁’ 같은 메모를 넣거나 지울 수 있어요. 메모는 반별로 저장돼요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
+      </div>
+      <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+    </div>
+
     <!-- 학생 명단 -->
     <div id="tRoster" class="hidden">
       <div class="card">
@@ -209,9 +272,26 @@
     <b id="vTitle"></b>
     <div class="zoom"><button class="small" id="vOut">－</button><button class="small" id="vIn">＋</button></div>
     <a class="btn small" id="vDown" download>저장</a>
+    <button class="small primary hidden" id="vSign">확인 서명</button>
   </div>
   <div class="mbody" id="vBody"></div>
   <div class="vhint">글씨가 작으면 ＋ 버튼이나 두 손가락으로 확대하세요</div>
+</div>
+
+<!-- 서명 패드 -->
+<div class="modal hidden" id="sigModal">
+  <div class="card sigbox">
+    <h2>성적 확인 서명</h2>
+    <p class="sig-stmt" id="sigStmt"></p>
+    <canvas id="sigPad"></canvas>
+    <p class="muted" style="margin:6px 0 12px;text-align:center">위 칸에 손가락으로 서명하세요</p>
+    <div id="sigMsg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="sigClear">지우기</button>
+      <button id="sigCancel">취소</button>
+      <button class="primary" id="sigSave">서명 제출</button>
+    </div>
+  </div>
 </div>
 
 <script src="config.js"></script>
@@ -308,9 +388,25 @@ async function makeFirebase() {
     },
     async deleteBatch(batchId) {
       const reps = await this.batchReports(batchId);
-      await inChunks(reps, 200, (b, r) => { b.delete(F.doc(db, "reports", r.id)); b.delete(F.doc(db, "reportFiles", r.id)); });
+      await inChunks(reps, 150, (b, r) => {
+        b.delete(F.doc(db, "reports", r.id)); b.delete(F.doc(db, "reportFiles", r.id)); b.delete(F.doc(db, "signatures", r.id));
+      });
       await F.deleteDoc(F.doc(db, "batches", batchId));
     },
+    async mySignatures(email) {
+      const s = await F.getDocs(F.query(col("signatures"), F.where("email", "==", email)));
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    },
+    async saveSignature(r, img) {
+      await F.setDoc(F.doc(db, "signatures", r.id), { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num,
+        name: r.name, img, signedAt: F.serverTimestamp() });
+    },
+    async batchSignatures(batchId) {
+      const s = await F.getDocs(F.query(col("signatures"), F.where("batchId", "==", batchId)));
+      return s.docs.map(d => ({ id: d.id, ...d.data() }));
+    },
+    async getNotes(key) { const d = await F.getDoc(F.doc(db, "sheetNotes", key)); return d.exists() ? d.data() : {}; },
+    async saveNotes(key, obj) { await F.setDoc(F.doc(db, "sheetNotes", key), obj); },
     async myReports(email) {
       const s = await F.getDocs(F.query(col("reports"), F.where("email", "==", email), F.where("visible", "==", true)));
       return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: toDate(d.data().createdAt) }))
@@ -322,7 +418,7 @@ async function makeFirebase() {
 
 /* ---------- 저장소: 데모(메모리) ---------- */
 function makeDemo() {
-  const roster = new Map(), batches = new Map(), reports = new Map(), files = new Map();
+  const roster = new Map(), batches = new Map(), reports = new Map(), files = new Map(), sigs = new Map(), notes = new Map();
   let user = null, cb = () => {}, seq = 0;
   const id = () => "d" + (++seq);
   return {
@@ -342,7 +438,12 @@ function makeDemo() {
     async listBatches() { return [...batches].map(([k, b]) => ({ id: k, ...b })).reverse(); },
     async batchReports(bid) { return [...reports].filter(([, r]) => r.batchId === bid).map(([k, r]) => ({ id: k, ...r })); },
     async setVisible(bid, v) { for (const r of reports.values()) if (r.batchId === bid) r.visible = v; batches.get(bid).visible = v; },
-    async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); } batches.delete(bid); },
+    async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); sigs.delete(k); } batches.delete(bid); },
+    async mySignatures(e) { return [...sigs].filter(([, x]) => x.email === e).map(([k, x]) => ({ id: k, ...x })); },
+    async saveSignature(r, img) { sigs.set(r.id, { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num, name: r.name, img, signedAt: new Date() }); },
+    async batchSignatures(bid) { return [...sigs].filter(([, x]) => x.batchId === bid).map(([k, x]) => ({ id: k, ...x })); },
+    async getNotes(k) { return { ...(notes.get(k) || {}) }; },
+    async saveNotes(k, o) { notes.set(k, { ...o }); },
     async myReports(e) { return [...reports].filter(([, r]) => r.email === e && r.visible).map(([k, r]) => ({ id: k, ...r })).reverse(); },
     async getFile(k) { return files.get(k) || null; },
   };
@@ -417,18 +518,21 @@ async function loadStudent() {
   $("#stuList").innerHTML = `<p class="muted">불러오는 중…</p>`;
   $("#stuNotice").innerHTML = "";
   try {
-    const [info, list] = await Promise.all([store.rosterMe(me.email), store.myReports(me.email)]);
+    const [info, list, sigs] = await Promise.all([store.rosterMe(me.email), store.myReports(me.email), store.mySignatures(me.email)]);
+    const signed = new Set(sigs.map(x => x.id));
+    list.forEach(r => r.signed = signed.has(r.id));
     $("#stuHello").textContent = info ? `${info.grade}학년 ${info.cls}반 ${info.num}번 ${info.name}` : "내 성적";
     if (!info) $("#stuNotice").innerHTML = notice("warn", "명단에 등록되지 않은 계정이에요. 담임선생님께 문의해 주세요.");
     if (!list.length) { $("#stuList").innerHTML = `<p class="muted">아직 공개된 성적이 없어요.</p>`; return; }
     $("#stuList").innerHTML = list.map(r => `
       <div class="list-item">
-        <div class="t"><b>${esc(r.title)}</b><span class="muted">${esc(r.kind)} · ${fmtDate(r.createdAt)}</span></div>
+        <div class="t"><b>${esc(r.title)}</b><span class="muted">${esc(r.kind)} · ${fmtDate(r.createdAt)}</span>
+          <div style="margin-top:4px">${r.signed ? `<span class="pill ok">✓ 확인 서명 완료</span>` : `<span class="pill sign">확인 후 서명해 주세요</span>`}</div></div>
         <button class="primary" data-open="${esc(r.id)}">보기</button>
       </div>`).join("");
     $("#stuList").querySelectorAll("[data-open]").forEach(b => {
       const r = list.find(x => x.id === b.dataset.open);
-      b.onclick = () => openViewer(r.id, r.title);
+      b.onclick = () => openViewer(r.id, r.title, r);
     });
   } catch (e) {
     $("#stuList").innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e));
@@ -436,9 +540,11 @@ async function loadStudent() {
 }
 
 /* ---------- PDF 보기 ---------- */
-let viewerDoc = null, viewerScale = 1, viewerUrl = null;
-async function openViewer(reportId, title) {
+let viewerDoc = null, viewerScale = 1, viewerUrl = null, viewerReport = null;
+async function openViewer(reportId, title, report = null) {
   show("#viewer"); document.body.style.overflow = "hidden";
+  viewerReport = report;
+  show("#vSign", false);
   $("#vTitle").textContent = title;
   $("#vBody").innerHTML = `<p class="center" style="color:#fff">불러오는 중…</p>`;
   try {
@@ -452,6 +558,7 @@ async function openViewer(reportId, title) {
     viewerDoc = await pdfjsLib.getDocument({ data: bytes, ...PDF_OPTS }).promise;
     viewerScale = 1;
     await renderViewer();
+    if (report && !report.signed) show("#vSign");
   } catch (e) {
     $("#vBody").innerHTML = notice("bad", "열지 못했어요: " + esc(e.message || e));
   }
@@ -480,13 +587,190 @@ $("#vClose").onclick = () => { show("#viewer", false); document.body.style.overf
 $("#vIn").onclick = () => { if (viewerDoc && viewerScale < 3) { viewerScale *= 1.25; renderViewer(); } };
 $("#vOut").onclick = () => { if (viewerDoc && viewerScale > 0.5) { viewerScale /= 1.25; renderViewer(); } };
 
+/* ---------- 서명부 문구 (나이스 양식과 같게) ---------- */
+const KIND_OF = k => /수행평가/.test(k) ? "perf" : /학기말|종합/.test(k) ? "total" : /정오표|정기시험/.test(k) ? "exam" : "";
+function metaFromTitle(title) {
+  const t = (title || "").match(/(\d{4})\s*학년도\s*(\d)\s*학기/);
+  const r = (title || "").match(/(\d)\s*차/);
+  return { year: t ? +t[1] : null, term: t ? +t[2] : null, round: r ? +r[1] : null };
+}
+function sheetText(kind, Y, T, R) {
+  if (kind === "perf") return { title: `${Y}학년도 ${T}학기 수행평가 학생 확인 서명부`,
+    stmt: `*본인은 ${Y}학년도 ${T}학기 수강한 모든 과목의 수행평가 성적을 확인한 결과, 이상 없음을 확인하고 이에 서명합니다.` };
+  if (kind === "total") return { title: `${Y}학년도 ${T}학기말 종합성적 학생 확인 서명부`,
+    stmt: `*본인은 ${Y}학년도 ${T}학기 정기시험 및 수행평가의 성적을 모두 확인하였으며,<br>이를 토대로 한 학기말 종합성적 산출의 결과 또한 이상 없음을 확인하고 이에 서명합니다.` };
+  return { title: `${Y}학년도 ${T}학기 ${R}차 정기시험 학생 확인 서명부`,
+    stmt: `*본인은 ${Y}학년도 ${T}학기 ${R}차 정기시험 성적을 확인한 결과, 이상 없음을 확인하고 이에 서명합니다.` };
+}
+function statementFor(report) {
+  const k = KIND_OF(report.kind), m = metaFromTitle(report.title);
+  if (k && m.year) return sheetText(k, m.year, m.term, m.round || 1).stmt.replace(/^\*/, "").replace("<br>", " ");
+  return `본인은 「${report.title}」 성적을 확인한 결과, 이상 없음을 확인하고 이에 서명합니다.`;
+}
+
+/* ---------- 학생: 서명 패드 ---------- */
+const pad = $("#sigPad"), pctx = pad.getContext("2d");
+let drawing = false, strokes = 0, bbox = null, lastPt = null;
+function setupPad() {
+  const w = pad.clientWidth, h = Math.round(w * 0.42), dpr = window.devicePixelRatio || 1;
+  pad.style.height = h + "px"; pad.width = Math.round(w * dpr); pad.height = Math.round(h * dpr);
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.strokeStyle = "#111"; pctx.lineWidth = 3.2 * dpr;
+  strokes = 0; bbox = null;
+}
+function padPt(e) { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height }; }
+function grow(p) { const m = pctx.lineWidth; bbox = bbox ? { x0: Math.min(bbox.x0, p.x - m), y0: Math.min(bbox.y0, p.y - m), x1: Math.max(bbox.x1, p.x + m), y1: Math.max(bbox.y1, p.y + m) } : { x0: p.x - m, y0: p.y - m, x1: p.x + m, y1: p.y + m }; }
+pad.addEventListener("pointerdown", e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = true; lastPt = padPt(e); grow(lastPt);
+  pctx.beginPath(); pctx.arc(lastPt.x, lastPt.y, pctx.lineWidth / 2, 0, Math.PI * 2); pctx.fillStyle = "#111"; pctx.fill(); strokes++; });
+pad.addEventListener("pointermove", e => { if (!drawing) return; e.preventDefault(); const p = padPt(e);
+  pctx.beginPath(); pctx.moveTo(lastPt.x, lastPt.y); pctx.lineTo(p.x, p.y); pctx.stroke(); lastPt = p; grow(p); });
+["pointerup", "pointercancel", "pointerleave"].forEach(t => pad.addEventListener(t, () => { drawing = false; }));
+// 서명만 잘라서 작게(최대 300×110) 흑백 PNG로 → 보통 3~8KB
+function exportSignature() {
+  const x0 = Math.max(0, bbox.x0), y0 = Math.max(0, bbox.y0), x1 = Math.min(pad.width, bbox.x1), y1 = Math.min(pad.height, bbox.y1);
+  const w = x1 - x0, h = y1 - y0, sc = Math.min(1, 300 / w, 110 / h);
+  const out = document.createElement("canvas"); out.width = Math.max(1, Math.round(w * sc)); out.height = Math.max(1, Math.round(h * sc));
+  const o = out.getContext("2d"); o.imageSmoothingQuality = "high"; o.drawImage(pad, x0, y0, w, h, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
+}
+$("#vSign").onclick = () => {
+  if (!viewerReport) return;
+  $("#sigStmt").textContent = statementFor(viewerReport);
+  $("#sigMsg").innerHTML = "";
+  show("#sigModal"); setupPad();
+};
+$("#sigClear").onclick = setupPad;
+$("#sigCancel").onclick = () => show("#sigModal", false);
+$("#sigSave").onclick = async () => {
+  if (!strokes || !bbox) { $("#sigMsg").innerHTML = notice("warn", "서명을 그려 주세요."); return; }
+  const img = exportSignature();
+  if (img.length > 55000) { $("#sigMsg").innerHTML = notice("warn", "서명이 너무 복잡해요. 지우고 간단히 다시 써 주세요."); return; }
+  $("#sigSave").disabled = true;
+  try {
+    await store.saveSignature(viewerReport, img);
+    viewerReport.signed = true;
+    show("#sigModal", false); show("#vSign", false);
+    $("#vTitle").textContent = viewerReport.title + " ✓ 서명 완료";
+    loadStudent();
+  } catch (e) { $("#sigMsg").innerHTML = notice("bad", "저장하지 못했어요: " + esc(e.message || e)); }
+  finally { $("#sigSave").disabled = false; }
+};
+
+/* ---------- 교사: 서명부 ---------- */
+let shBatches = [], shReady = false, shRenderSeq = 0;
+async function openSheet(preBatchId) {
+  const [roster, batches] = await Promise.all([getRoster(true), store.listBatches()]);
+  shBatches = batches;
+  const grades = [...new Set(roster.map(r => r.grade))].sort();
+  if (!shReady) {
+    const now = new Date();
+    $("#shYear").value = now.getFullYear(); $("#shTerm").value = now.getMonth() >= 7 || now.getMonth() < 1 ? "2" : "1";
+    $("#shDY").value = now.getFullYear(); $("#shDM").value = now.getMonth() + 1;
+    $("#shRound").value = "2";
+    shReady = true;
+  }
+  const keepG = $("#shGrade").value;
+  $("#shGrade").innerHTML = (grades.length ? grades : [1, 2, 3]).map(g => `<option value="${g}">${g}학년</option>`).join("");
+  if (keepG && grades.includes(+keepG)) $("#shGrade").value = keepG;
+  fillClasses();
+  if (preBatchId) {
+    const b = shBatches.find(x => x.id === preBatchId);
+    const m = (b?.classes || [])[0]?.match(/(\d)학년\s*(\d+)반/);
+    if (m) { $("#shGrade").value = m[1]; fillClasses(); $("#shCls").value = m[2]; }
+    fillBatchOptions(preBatchId); applyBatchMeta();
+  } else fillBatchOptions();
+  renderSheet();
+}
+function fillClasses() {
+  const g = +$("#shGrade").value, keep = $("#shCls").value;
+  const cls = [...new Set((rosterCache || []).filter(r => r.grade === g).map(r => r.cls))].sort((a, b) => a - b);
+  const list = cls.length ? cls : [1, 2, 3, 4, 5, 6, 7, 8];
+  $("#shCls").innerHTML = list.map(c => `<option value="${c}">${c}반</option>`).join("");
+  if (keep && list.includes(+keep)) $("#shCls").value = keep;
+}
+function fillBatchOptions(pick) {
+  const label = `${$("#shGrade").value}학년 ${$("#shCls").value}반`, kind = $("#shKind").value;
+  const list = shBatches.filter(b => (b.classes || []).includes(label));
+  $("#shBatch").innerHTML = `<option value="">(서명 없이 빈 서명부)</option>` +
+    list.map(b => `<option value="${b.id}">${esc(b.title)} · ${fmtDate(b.createdAt)}${b.visible ? "" : " · 비공개"}</option>`).join("");
+  const best = pick && list.find(b => b.id === pick) || list.find(b => KIND_OF(b.kind) === kind);
+  $("#shBatch").value = best ? best.id : "";
+}
+function applyBatchMeta() {
+  const b = shBatches.find(x => x.id === $("#shBatch").value);
+  if (!b) return;
+  const k = KIND_OF(b.kind), m = metaFromTitle(b.title);
+  if (k) $("#shKind").value = k;
+  if (m.year) $("#shYear").value = m.year;
+  if (m.term) $("#shTerm").value = m.term;
+  if (m.round) $("#shRound").value = m.round;
+}
+$("#shGrade").onchange = () => { fillClasses(); fillBatchOptions(); renderSheet(); };
+$("#shCls").onchange = () => { fillBatchOptions(); renderSheet(); };
+$("#shKind").onchange = () => { fillBatchOptions(); renderSheet(); };
+$("#shBatch").onchange = () => { applyBatchMeta(); renderSheet(); };
+["#shYear", "#shTerm", "#shRound", "#shDY", "#shDM"].forEach(s => $(s).oninput = $(s).onchange = () => renderSheet());
+$("#btnPrint").onclick = () => window.print();
+
+async function renderSheet() {
+  const seq = ++shRenderSeq;
+  const kind = $("#shKind").value, G = +$("#shGrade").value, C = +$("#shCls").value;
+  show("#shRoundWrap", kind === "exam");
+  const Y = $("#shYear").value, T = $("#shTerm").value, R = $("#shRound").value;
+  const txt = sheetText(kind, Y, T, R);
+  const studs = (rosterCache || []).filter(r => r.grade === G && r.cls === C).sort((a, b) => a.num - b.num);
+  const noteKey = `${G}-${C}`, batchId = $("#shBatch").value;
+  const [notes, sigs] = await Promise.all([store.getNotes(noteKey), batchId ? store.batchSignatures(batchId) : []]);
+  if (seq !== shRenderSeq) return;
+  const sigBy = new Map(sigs.map(x => [x.email, x]));
+  const byNum = new Map(studs.map(s => [s.num, s]));
+  const maxNum = Math.max(40, ...studs.map(s => s.num));
+  const rows = Math.ceil(maxNum / 2);
+  const cell = n => {
+    const s = byNum.get(n), sg = s && sigBy.get(s.email), note = notes[n] || "";
+    const inner = sg ? `<img src="${sg.img}" alt="서명">` : esc(note);
+    return `<td>${n}</td><td class="nm">${esc(s?.name || "")}</td><td class="sig" data-n="${n}" title="${sg ? "서명함" : "눌러서 메모"}">${inner}</td>`;
+  };
+  let body = "";
+  for (let i = 1; i <= rows; i++) {
+    const cls = i % 5 === 0 && i !== rows ? ` class="g5"` : "";
+    body += `<tr${cls}>${cell(i).replace("<td>", "<td>")}${cell(i + rows).replace(/^<td>/, `<td class="mid">`)}</tr>`;
+  }
+  $("#sheet").innerHTML = `
+    <h1>${esc(txt.title)}</h1>
+    <p class="stmt">${txt.stmt}</p>
+    <p class="date">${esc($("#shDY").value)}년   ${esc($("#shDM").value)}월      일</p>
+    <div class="who"><span>제 ${G}학년 ${C}반</span><span>학급담임 :                 (인)</span></div>
+    <table class="sg">
+      <colgroup><col style="width:9%"><col style="width:20%"><col style="width:21%"><col style="width:9%"><col style="width:20%"><col style="width:21%"></colgroup>
+      <thead><tr><th>번호</th><th>성  명</th><th>확인 서명</th><th class="mid">번호</th><th>성  명</th><th>확인 서명</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table>`;
+  $("#sheet").querySelectorAll("td.sig").forEach(td => td.onclick = async () => {
+    const n = +td.dataset.n, s = byNum.get(n);
+    if (s && sigBy.get(s.email)) { alert(`${s.name} 학생은 서명했어요.`); return; }
+    const v = prompt(`${n}번 ${s?.name || ""} 서명 칸 메모 (예: 위탁, 전출). 비우면 지워져요.`, notes[n] || "");
+    if (v === null) return;
+    if (v.trim()) notes[n] = v.trim(); else delete notes[n];
+    try { await store.saveNotes(noteKey, notes); } catch (e) { alert("메모를 저장하지 못했어요: " + (e.message || e)); }
+    renderSheet();
+  });
+  const signedN = studs.filter(s => sigBy.has(s.email)).length;
+  const unsigned = studs.filter(s => !sigBy.has(s.email) && !notes[s.num]);
+  $("#shStat").innerHTML = batchId
+    ? `<div>학생<b>${studs.length}명</b></div><div>서명 완료<b>${signedN}명</b></div><div>메모<b>${Object.keys(notes).length}건</b></div><div>미서명<b>${unsigned.length}명</b></div>`
+    : `<div>학생<b>${studs.length}명</b></div><div class="muted">자료를 고르면 학생 서명이 채워져요</div>`;
+  $("#shUnsigned").textContent = batchId && unsigned.length ? "미서명: " + unsigned.map(s => `${s.num}번 ${s.name}`).join(", ") : "";
+}
+
 /* ---------- 교사: 탭 ---------- */
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => openTab(b.dataset.tab));
 function openTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  show("#tUpload", t === "upload"); show("#tBatches", t === "batches"); show("#tRoster", t === "roster");
+  show("#tUpload", t === "upload"); show("#tBatches", t === "batches"); show("#tRoster", t === "roster"); show("#tSheet", t === "sheet");
   if (t === "batches") loadBatches();
   if (t === "roster") loadRosterNow();
+  if (t === "sheet" && !arguments[1]) openSheet().catch(e => $("#sheet").innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)));
 }
 async function getRoster(force) {
   if (!rosterCache || force) rosterCache = await store.rosterAll();
@@ -627,6 +911,7 @@ async function loadBatches() {
         <td style="white-space:nowrap">
           <button class="small" data-vis="${b.id}">${b.visible ? "비공개로" : "공개하기"}</button>
           <button class="small" data-det="${b.id}">학생 목록</button>
+          <button class="small" data-sheet="${b.id}">서명부</button>
           <button class="small danger" data-del="${b.id}">삭제</button>
         </td></tr>`).join("")}</tbody></table></div>`;
     const find = id => list.find(b => b.id === id);
@@ -643,6 +928,7 @@ async function loadBatches() {
       loadBatches();
     });
     box.querySelectorAll("[data-det]").forEach(btn => btn.onclick = () => showBatchDetail(find(btn.dataset.det)));
+    box.querySelectorAll("[data-sheet]").forEach(btn => btn.onclick = () => { openTab("sheet", true); openSheet(btn.dataset.sheet); });
   } catch (e) { box.innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)); }
 }
 async function showBatchDetail(b) {
