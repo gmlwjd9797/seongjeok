@@ -69,6 +69,8 @@
   .modal .mbody{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
   .modal canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);max-width:100%;height:auto}
   .zoom{display:flex;gap:4px}
+  .vsignbar{background:var(--card);padding:10px 16px 12px;text-align:center;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+  .vsignbar button{width:100%;max-width:420px;justify-content:center;padding:13px;font-size:16px;margin-top:6px}
   .vhint{background:var(--card);text-align:center;font-size:12px;color:var(--sub);padding:6px}
   .stat{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px}
   .stat div{font-size:13px;color:var(--sub)}
@@ -168,7 +170,8 @@
       <button data-tab="upload" class="on">성적 올리기</button>
       <button data-tab="batches">올린 자료</button>
       <button data-tab="sheet">서명부</button>
-      <button data-tab="roster">학생 명단</button>
+      <button data-tab="roster" id="tabRoster">학생 명단</button>
+      <button data-tab="teachers" id="tabTeachers" class="hidden">교사 관리</button>
     </div>
 
     <!-- 성적 올리기 -->
@@ -237,12 +240,40 @@
           <label class="field"><span>날짜 (월)</span><input type="number" id="shDM" min="1" max="12"></label>
         </div>
         <label class="field"><span>학생 서명을 가져올 자료 (학생이 이 자료를 보고 서명한 것이 들어갑니다)</span><select id="shBatch"></select></label>
+        <label style="display:flex;align-items:center;gap:8px;margin:0 0 10px">
+          <input type="checkbox" id="shFill" checked> 서명 안 한 학생 칸에 <b>‘담임확인’</b> 넣어서 출력하기
+          <span class="muted">(자료를 골랐을 때만 적용, 메모 넣은 칸은 제외)</span></label>
         <div class="stat" id="shStat"></div>
         <div id="shUnsigned" class="muted" style="margin-bottom:10px"></div>
         <button class="primary" id="btnPrint">인쇄 / PDF로 저장</button>
         <p class="muted" style="margin:10px 0 0">서명 칸을 누르면 ‘위탁’ 같은 메모를 넣거나 지울 수 있어요. 메모는 반별로 저장돼요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
       </div>
       <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+    </div>
+
+    <!-- 교사 관리 (관리자 전용) -->
+    <div id="tTeachers" class="hidden">
+      <div class="card">
+        <h2>교사 추가</h2>
+        <div class="row">
+          <label class="field"><span>학교 구글 계정</span><input type="text" id="tEmail" placeholder="예: abc123@yanggok.hs.kr"></label>
+          <label class="field"><span>이름 (선택)</span><input type="text" id="tName" placeholder="예: 홍길동"></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>볼 수 있는 범위</span><select id="tScope"><option value="class">담임 (자기 반만)</option><option value="all">전체 반</option></select></label>
+          <label class="field" id="tGradeWrap"><span>학년</span><select id="tGrade"><option value="1">1학년</option><option value="2">2학년</option><option value="3" selected>3학년</option></select></label>
+          <label class="field" id="tClsWrap"><span>반</span><select id="tCls"></select></label>
+        </div>
+        <button class="primary" id="btnAddT">추가</button>
+        <div id="tMsg"></div>
+        <p class="muted" style="margin:12px 0 0">· <b>담임</b>: 자기 반 PDF 올리기, 자기 반 자료·서명 보기, 자기 반 서명부 출력만 할 수 있어요.<br>
+          · <b>전체 반</b>: 모든 반 자료를 보고, 학생 명단도 올릴 수 있어요.<br>
+          · 교사 추가·삭제는 관리자만 할 수 있어요. 같은 계정을 다시 추가하면 범위가 바뀌어요.</p>
+      </div>
+      <div class="card">
+        <h2>교사 목록</h2>
+        <div id="tList" class="muted">불러오는 중…</div>
+      </div>
     </div>
 
     <!-- 학생 명단 -->
@@ -275,6 +306,10 @@
     <button class="small primary hidden" id="vSign">확인 서명</button>
   </div>
   <div class="mbody" id="vBody"></div>
+  <div class="vsignbar hidden" id="vSignBar">
+    <div>성적을 확인했으면 아래 버튼을 눌러 서명해 주세요</div>
+    <button class="primary" id="vSign2">✍️ 확인했어요 · 서명하기</button>
+  </div>
   <div class="vhint">글씨가 작으면 ＋ 버튼이나 두 손가락으로 확대하세요</div>
 </div>
 
@@ -283,8 +318,9 @@
   <div class="card sigbox">
     <h2>성적 확인 서명</h2>
     <p class="sig-stmt" id="sigStmt"></p>
+    <div class="notice warn" style="margin:0 0 10px;font-size:15px"><b>✍️ 본인 이름을 정자체로 또박또박 써 주세요.</b><br><span style="font-size:13px">흘려 쓰거나 알아볼 수 없는 서명은 다시 받을 수 있어요.</span></div>
     <canvas id="sigPad"></canvas>
-    <p class="muted" style="margin:6px 0 12px;text-align:center">위 칸에 손가락으로 서명하세요</p>
+    <p class="muted" style="margin:6px 0 12px;text-align:center">위 칸에 손가락으로 이름을 <b>정자체</b>로 쓰세요</p>
     <div id="sigMsg"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button id="sigClear">지우기</button>
@@ -305,7 +341,11 @@ const PDF_OPTS = { cMapUrl: PDFJS_BASE + "cmaps/", cMapPacked: true, standardFon
 
 const CFG = window.APP_CONFIG;
 const DOMAIN = CFG.schoolDomain.toLowerCase();
-const TEACHERS = CFG.teachers.map(s => s.trim().toLowerCase());
+const ADMINS = CFG.teachers.map(s => s.trim().toLowerCase()); // config.js의 teachers = 관리자
+let role = null; // { admin, all, grade, cls } — 교사일 때만
+const scope = () => (role && !role.all) ? { grade: role.grade, cls: role.cls } : null;
+const clsKey = (g, c) => `${+g}-${+c}`;
+const labelToKey = l => { const m = String(l).match(/(\d)학년\s*(\d+)반/); return m ? clsKey(m[1], m[2]) : null; };
 const DEMO = new URLSearchParams(location.search).has("demo") || !CFG.firebase.apiKey;
 const MAX_DOC = 950000; // Firestore 문서 한도(약 1MB) 안쪽
 
@@ -313,7 +353,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const show = (el, on = true) => (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on);
 const notice = (kind, html) => `<div class="notice ${kind}">${html}</div>`;
-const isTeacher = e => TEACHERS.includes(e);
+const isAdmin = e => ADMINS.includes(e);
 const fmtDate = d => d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}` : "";
 const rosterKey = (g, c, n) => `${+g}-${+c}-${+n}`;
 
@@ -356,7 +396,15 @@ async function makeFirebase() {
     onAuth: cb => A.onAuthStateChanged(auth, u => cb(u ? { email: u.email.toLowerCase(), name: u.displayName } : null)),
     signIn: () => A.signInWithPopup(auth, provider),
     signOut: () => A.signOut(auth),
-    async rosterAll() { const s = await F.getDocs(col("roster")); return s.docs.map(d => ({ email: d.id, ...d.data() })); },
+    async rosterAll() {
+      const sc = scope();
+      const q = sc ? F.query(col("roster"), F.where("grade", "==", sc.grade), F.where("cls", "==", sc.cls)) : col("roster");
+      const s = await F.getDocs(q); return s.docs.map(d => ({ email: d.id, ...d.data() }));
+    },
+    async getTeacher(email) { const d = await F.getDoc(F.doc(db, "teachers", email)); return d.exists() ? d.data() : null; },
+    async listTeachers() { const s = await F.getDocs(col("teachers")); return s.docs.map(d => ({ email: d.id, ...d.data() })); },
+    async saveTeacher(email, data) { await F.setDoc(F.doc(db, "teachers", email), data); },
+    async removeTeacher(email) { await F.deleteDoc(F.doc(db, "teachers", email)); },
     async rosterMe(email) { const d = await F.getDoc(F.doc(db, "roster", email)); return d.exists() ? d.data() : null; },
     async saveRoster(list, prog) {
       let done = 0;
@@ -373,12 +421,21 @@ async function makeFirebase() {
       await b.commit();
     },
     async listBatches() {
-      const s = await F.getDocs(col("batches"));
-      return s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: toDate(d.data().createdAt) }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const sc = scope();
+      const q = sc ? F.query(col("batches"), F.where("classKeys", "array-contains", clsKey(sc.grade, sc.cls))) : col("batches");
+      const s = await F.getDocs(q);
+      const list = s.docs.map(d => ({ id: d.id, ...d.data(), createdAt: toDate(d.data().createdAt) }));
+      // 예전에 올린 자료에 반 정보(classKeys) 채우기 — 담임이 자기 반 자료를 볼 수 있게
+      if (!sc) for (const b of list) if (!b.classKeys) {
+        b.classKeys = (b.classes || []).map(labelToKey).filter(Boolean);
+        try { await F.updateDoc(F.doc(db, "batches", b.id), { classKeys: b.classKeys }); } catch {}
+      }
+      return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     },
     async batchReports(batchId) {
-      const s = await F.getDocs(F.query(col("reports"), F.where("batchId", "==", batchId)));
+      const sc = scope(), w = [F.where("batchId", "==", batchId)];
+      if (sc) w.push(F.where("grade", "==", sc.grade), F.where("cls", "==", sc.cls));
+      const s = await F.getDocs(F.query(col("reports"), ...w));
       return s.docs.map(d => ({ id: d.id, ...d.data() }));
     },
     async setVisible(batchId, visible) {
@@ -402,7 +459,9 @@ async function makeFirebase() {
         name: r.name, img, signedAt: F.serverTimestamp() });
     },
     async batchSignatures(batchId) {
-      const s = await F.getDocs(F.query(col("signatures"), F.where("batchId", "==", batchId)));
+      const sc = scope(), w = [F.where("batchId", "==", batchId)];
+      if (sc) w.push(F.where("grade", "==", sc.grade), F.where("cls", "==", sc.cls));
+      const s = await F.getDocs(F.query(col("signatures"), ...w));
       return s.docs.map(d => ({ id: d.id, ...d.data() }));
     },
     async getNotes(key) { const d = await F.getDoc(F.doc(db, "sheetNotes", key)); return d.exists() ? d.data() : {}; },
@@ -418,7 +477,7 @@ async function makeFirebase() {
 
 /* ---------- 저장소: 데모(메모리) ---------- */
 function makeDemo() {
-  const roster = new Map(), batches = new Map(), reports = new Map(), files = new Map(), sigs = new Map(), notes = new Map();
+  const roster = new Map(), batches = new Map(), reports = new Map(), files = new Map(), sigs = new Map(), notes = new Map(), teachers = new Map();
   let user = null, cb = () => {}, seq = 0;
   const id = () => "d" + (++seq);
   return {
@@ -429,19 +488,23 @@ function makeDemo() {
       user = { email: e, name: e }; cb(user);
     },
     async signOut() { user = null; cb(null); },
-    async rosterAll() { return [...roster].map(([email, r]) => ({ email, ...r })); },
+    async rosterAll() { const sc = scope(); return [...roster].map(([email, r]) => ({ email, ...r })).filter(r => !sc || (r.grade === sc.grade && r.cls === sc.cls)); },
+    async getTeacher(e) { return teachers.get(e) || null; },
+    async listTeachers() { return [...teachers].map(([email, t]) => ({ email, ...t })); },
+    async saveTeacher(e, d) { teachers.set(e, d); },
+    async removeTeacher(e) { teachers.delete(e); },
     async rosterMe(e) { return roster.get(e) || null; },
     async saveRoster(list) { list.forEach(({ email, ...r }) => roster.set(email, r)); },
     async createBatch(m) { const k = id(); batches.set(k, { ...m, createdAt: new Date() }); return k; },
     async updateBatch(k, d) { Object.assign(batches.get(k), d); },
     async addReport(m, b64) { const k = id(); reports.set(k, { ...m, createdAt: new Date() }); files.set(k, b64); },
-    async listBatches() { return [...batches].map(([k, b]) => ({ id: k, ...b })).reverse(); },
-    async batchReports(bid) { return [...reports].filter(([, r]) => r.batchId === bid).map(([k, r]) => ({ id: k, ...r })); },
+    async listBatches() { const sc = scope(); return [...batches].map(([k, b]) => ({ id: k, ...b })).filter(b => !sc || (b.classKeys || []).includes(clsKey(sc.grade, sc.cls))).reverse(); },
+    async batchReports(bid) { const sc = scope(); return [...reports].filter(([, r]) => r.batchId === bid && (!sc || (r.grade === sc.grade && r.cls === sc.cls))).map(([k, r]) => ({ id: k, ...r })); },
     async setVisible(bid, v) { for (const r of reports.values()) if (r.batchId === bid) r.visible = v; batches.get(bid).visible = v; },
     async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); sigs.delete(k); } batches.delete(bid); },
     async mySignatures(e) { return [...sigs].filter(([, x]) => x.email === e).map(([k, x]) => ({ id: k, ...x })); },
     async saveSignature(r, img) { sigs.set(r.id, { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num, name: r.name, img, signedAt: new Date() }); },
-    async batchSignatures(bid) { return [...sigs].filter(([, x]) => x.batchId === bid).map(([k, x]) => ({ id: k, ...x })); },
+    async batchSignatures(bid) { const sc = scope(); return [...sigs].filter(([, x]) => x.batchId === bid && (!sc || (x.grade === sc.grade && x.cls === sc.cls))).map(([k, x]) => ({ id: k, ...x })); },
     async getNotes(k) { return { ...(notes.get(k) || {}) }; },
     async saveNotes(k, o) { notes.set(k, { ...o }); },
     async myReports(e) { return [...reports].filter(([, r]) => r.email === e && r.visible).map(([k, r]) => ({ id: k, ...r })).reverse(); },
@@ -508,9 +571,19 @@ async function onUser(u) {
     show("#loginErr");
     return;
   }
-  $("#who").innerHTML = esc(u.email) + (isTeacher(u.email) ? "<br><b>교사</b>" : "");
-  if (isTeacher(u.email)) { show("#vTeacher"); openTab("upload"); }
-  else { show("#vStudent"); loadStudent(); }
+  role = null; rosterCache = null;
+  if (isAdmin(u.email)) role = { admin: true, all: true };
+  else {
+    let t = null;
+    try { t = await store.getTeacher(u.email); } catch {}
+    if (t) role = { admin: false, all: !!t.all, grade: +t.grade, cls: +t.cls, name: t.name || "" };
+  }
+  const roleLabel = !role ? "" : role.admin ? "관리자" : role.all ? "교사 (전체 반)" : `${role.grade}학년 ${role.cls}반 담임`;
+  $("#who").innerHTML = esc(u.email) + (role ? `<br><b>${esc(roleLabel)}</b>` : "");
+  if (role) {
+    show("#tabTeachers", role.admin); show("#tabRoster", role.all);
+    show("#vTeacher"); openTab("upload");
+  } else { show("#vStudent"); loadStudent(); }
 }
 
 /* ---------- 학생 화면 ---------- */
@@ -544,7 +617,7 @@ let viewerDoc = null, viewerScale = 1, viewerUrl = null, viewerReport = null;
 async function openViewer(reportId, title, report = null) {
   show("#viewer"); document.body.style.overflow = "hidden";
   viewerReport = report;
-  show("#vSign", false);
+  show("#vSign", false); show("#vSignBar", false);
   $("#vTitle").textContent = title;
   $("#vBody").innerHTML = `<p class="center" style="color:#fff">불러오는 중…</p>`;
   try {
@@ -558,7 +631,7 @@ async function openViewer(reportId, title, report = null) {
     viewerDoc = await pdfjsLib.getDocument({ data: bytes, ...PDF_OPTS }).promise;
     viewerScale = 1;
     await renderViewer();
-    if (report && !report.signed) show("#vSign");
+    if (report && !report.signed) { show("#vSign"); show("#vSignBar"); }
   } catch (e) {
     $("#vBody").innerHTML = notice("bad", "열지 못했어요: " + esc(e.message || e));
   }
@@ -617,10 +690,15 @@ function setupPad() {
   pctx.setTransform(1, 0, 0, 1, 0, 0);
   pctx.lineCap = "round"; pctx.lineJoin = "round"; pctx.strokeStyle = "#111"; pctx.lineWidth = 3.2 * dpr;
   strokes = 0; bbox = null;
+  pctx.save(); pctx.fillStyle = "#c9cfcb"; pctx.font = `${Math.round(16 * dpr)}px Pretendard, sans-serif`; pctx.textAlign = "center";
+  pctx.fillText("여기에 이름을 정자체로", pad.width / 2, pad.height / 2 + 6 * dpr); pctx.restore();
+  padHint = true;
 }
+let padHint = false;
+function clearHint() { if (padHint) { pctx.clearRect(0, 0, pad.width, pad.height); padHint = false; } }
 function padPt(e) { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height }; }
 function grow(p) { const m = pctx.lineWidth; bbox = bbox ? { x0: Math.min(bbox.x0, p.x - m), y0: Math.min(bbox.y0, p.y - m), x1: Math.max(bbox.x1, p.x + m), y1: Math.max(bbox.y1, p.y + m) } : { x0: p.x - m, y0: p.y - m, x1: p.x + m, y1: p.y + m }; }
-pad.addEventListener("pointerdown", e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = true; lastPt = padPt(e); grow(lastPt);
+pad.addEventListener("pointerdown", e => { e.preventDefault(); clearHint(); pad.setPointerCapture(e.pointerId); drawing = true; lastPt = padPt(e); grow(lastPt);
   pctx.beginPath(); pctx.arc(lastPt.x, lastPt.y, pctx.lineWidth / 2, 0, Math.PI * 2); pctx.fillStyle = "#111"; pctx.fill(); strokes++; });
 pad.addEventListener("pointermove", e => { if (!drawing) return; e.preventDefault(); const p = padPt(e);
   pctx.beginPath(); pctx.moveTo(lastPt.x, lastPt.y); pctx.lineTo(p.x, p.y); pctx.stroke(); lastPt = p; grow(p); });
@@ -639,6 +717,7 @@ $("#vSign").onclick = () => {
   $("#sigMsg").innerHTML = "";
   show("#sigModal"); setupPad();
 };
+$("#vSign2").onclick = () => $("#vSign").onclick();
 $("#sigClear").onclick = setupPad;
 $("#sigCancel").onclick = () => show("#sigModal", false);
 $("#sigSave").onclick = async () => {
@@ -649,7 +728,7 @@ $("#sigSave").onclick = async () => {
   try {
     await store.saveSignature(viewerReport, img);
     viewerReport.signed = true;
-    show("#sigModal", false); show("#vSign", false);
+    show("#sigModal", false); show("#vSign", false); show("#vSignBar", false); show("#vSignBar", false);
     $("#vTitle").textContent = viewerReport.title + " ✓ 서명 완료";
     loadStudent();
   } catch (e) { $("#sigMsg").innerHTML = notice("bad", "저장하지 못했어요: " + esc(e.message || e)); }
@@ -661,7 +740,8 @@ let shBatches = [], shReady = false, shRenderSeq = 0;
 async function openSheet(preBatchId) {
   const [roster, batches] = await Promise.all([getRoster(true), store.listBatches()]);
   shBatches = batches;
-  const grades = [...new Set(roster.map(r => r.grade))].sort();
+  const sc = scope();
+  const grades = sc ? [sc.grade] : [...new Set(roster.map(r => r.grade))].sort();
   if (!shReady) {
     const now = new Date();
     $("#shYear").value = now.getFullYear(); $("#shTerm").value = now.getMonth() >= 7 || now.getMonth() < 1 ? "2" : "1";
@@ -678,23 +758,25 @@ async function openSheet(preBatchId) {
     const m = (b?.classes || [])[0]?.match(/(\d)학년\s*(\d+)반/);
     if (m) { $("#shGrade").value = m[1]; fillClasses(); $("#shCls").value = m[2]; }
     fillBatchOptions(preBatchId); applyBatchMeta();
-  } else fillBatchOptions();
+  } else fillBatchOptions(null, true);
   renderSheet();
 }
 function fillClasses() {
   const g = +$("#shGrade").value, keep = $("#shCls").value;
   const cls = [...new Set((rosterCache || []).filter(r => r.grade === g).map(r => r.cls))].sort((a, b) => a - b);
-  const list = cls.length ? cls : [1, 2, 3, 4, 5, 6, 7, 8];
+  const sc = scope();
+  const list = sc ? [sc.cls] : cls.length ? cls : [1, 2, 3, 4, 5, 6, 7, 8];
   $("#shCls").innerHTML = list.map(c => `<option value="${c}">${c}반</option>`).join("");
   if (keep && list.includes(+keep)) $("#shCls").value = keep;
 }
-function fillBatchOptions(pick) {
+function fillBatchOptions(pick, fallbackNewest) {
   const label = `${$("#shGrade").value}학년 ${$("#shCls").value}반`, kind = $("#shKind").value;
   const list = shBatches.filter(b => (b.classes || []).includes(label));
   $("#shBatch").innerHTML = `<option value="">(서명 없이 빈 서명부)</option>` +
     list.map(b => `<option value="${b.id}">${esc(b.title)} · ${fmtDate(b.createdAt)}${b.visible ? "" : " · 비공개"}</option>`).join("");
-  const best = pick && list.find(b => b.id === pick) || list.find(b => KIND_OF(b.kind) === kind);
+  const best = pick && list.find(b => b.id === pick) || list.find(b => KIND_OF(b.kind) === kind) || (fallbackNewest ? list[0] : null);
   $("#shBatch").value = best ? best.id : "";
+  if (best && fallbackNewest && !pick) applyBatchMeta();
 }
 function applyBatchMeta() {
   const b = shBatches.find(x => x.id === $("#shBatch").value);
@@ -705,11 +787,11 @@ function applyBatchMeta() {
   if (m.term) $("#shTerm").value = m.term;
   if (m.round) $("#shRound").value = m.round;
 }
-$("#shGrade").onchange = () => { fillClasses(); fillBatchOptions(); renderSheet(); };
-$("#shCls").onchange = () => { fillBatchOptions(); renderSheet(); };
+$("#shGrade").onchange = () => { fillClasses(); fillBatchOptions(null, true); renderSheet(); };
+$("#shCls").onchange = () => { fillBatchOptions(null, true); renderSheet(); };
 $("#shKind").onchange = () => { fillBatchOptions(); renderSheet(); };
 $("#shBatch").onchange = () => { applyBatchMeta(); renderSheet(); };
-["#shYear", "#shTerm", "#shRound", "#shDY", "#shDM"].forEach(s => $(s).oninput = $(s).onchange = () => renderSheet());
+["#shYear", "#shTerm", "#shRound", "#shDY", "#shDM", "#shFill"].forEach(s => $(s).oninput = $(s).onchange = () => renderSheet());
 $("#btnPrint").onclick = () => window.print();
 
 async function renderSheet() {
@@ -726,9 +808,10 @@ async function renderSheet() {
   const byNum = new Map(studs.map(s => [s.num, s]));
   const maxNum = Math.max(40, ...studs.map(s => s.num));
   const rows = Math.ceil(maxNum / 2);
+  const fill = !!batchId && $("#shFill").checked;
   const cell = n => {
     const s = byNum.get(n), sg = s && sigBy.get(s.email), note = notes[n] || "";
-    const inner = sg ? `<img src="${sg.img}" alt="서명">` : esc(note);
+    const inner = sg ? `<img src="${sg.img}" alt="서명">` : note ? esc(note) : (fill && s ? "담임확인" : "");
     return `<td>${n}</td><td class="nm">${esc(s?.name || "")}</td><td class="sig" data-n="${n}" title="${sg ? "서명함" : "눌러서 메모"}">${inner}</td>`;
   };
   let body = "";
@@ -767,9 +850,10 @@ async function renderSheet() {
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => openTab(b.dataset.tab));
 function openTab(t) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  show("#tUpload", t === "upload"); show("#tBatches", t === "batches"); show("#tRoster", t === "roster"); show("#tSheet", t === "sheet");
+  show("#tUpload", t === "upload"); show("#tBatches", t === "batches"); show("#tRoster", t === "roster"); show("#tSheet", t === "sheet"); show("#tTeachers", t === "teachers");
   if (t === "batches") loadBatches();
   if (t === "roster") loadRosterNow();
+  if (t === "teachers") loadTeachers();
   if (t === "sheet" && !arguments[1]) openSheet().catch(e => $("#sheet").innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)));
 }
 async function getRoster(force) {
@@ -794,7 +878,7 @@ async function analyzePdf(file) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const [texts, roster] = await Promise.all([pageTexts(bytes), getRoster(true)]);
-    if (!roster.length) { $("#anaMsg").innerHTML = notice("bad", "등록된 학생 명단이 없어요. 먼저 ‘학생 명단’ 탭에서 명단을 올려 주세요."); return; }
+    if (!roster.length) { $("#anaMsg").innerHTML = notice("bad", scope() ? "우리 반 학생 명단이 없어요. 관리자에게 명단 등록을 부탁해 주세요." : "등록된 학생 명단이 없어요. 먼저 ‘학생 명단’ 탭에서 명단을 올려 주세요."); return; }
     const byKey = new Map(roster.map(r => [rosterKey(r.grade, r.cls, r.num), r]));
     const groups = [], orphan = [];
     texts.forEach((t, i) => {
@@ -813,6 +897,8 @@ async function analyzePdf(file) {
       g.email = r?.email || ""; g.rosterName = r?.name || "";
       g.status = !r ? "none" : (r.name.replace(/\s/g, "") === g.pdfName.replace(/\s/g, "") ? "ok" : "mismatch");
       if (r && g.pages.every(p => EMPTY_RE.test(texts[p]))) g.status = "empty";
+      const sc = scope();
+      if (sc && (g.grade !== sc.grade || g.cls !== sc.cls)) { g.status = "other"; g.email = ""; }
       g.checked = g.status === "ok";
     });
     ana = { bytes, groups, fileName: file.name };
@@ -829,7 +915,7 @@ async function analyzePdf(file) {
     const cnt = s => groups.filter(g => g.status === s).length;
     const classes = [...new Set(groups.map(g => `${g.grade}학년 ${g.cls}반`))];
     $("#anaStat").innerHTML = `<div>대상<b>${esc(classes.join(", "))}</b></div><div>학생<b>${groups.length}명</b></div>
-      <div>일치<b>${cnt("ok")}</b></div><div>이름 다름<b>${cnt("mismatch")}</b></div><div>명단 없음<b>${cnt("none")}</b></div>` +
+      <div>일치<b>${cnt("ok")}</b></div><div>이름 다름<b>${cnt("mismatch")}</b></div><div>명단 없음<b>${cnt("none")}</b></div>` + (cnt("other") ? `<div>다른 반(제외)<b>${cnt("other")}</b></div>` : "") +
       (cnt("empty") ? `<div>자료 없음<b>${cnt("empty")}</b></div>` : "");
     renderAnaTable();
     $("#anaMsg").innerHTML = orphan.length ? notice("warn", `학생 정보를 찾지 못한 앞쪽 페이지(${orphan.join(", ")}쪽)는 제외했어요.`) : "";
@@ -842,18 +928,18 @@ async function analyzePdf(file) {
   }
 }
 function renderAnaTable() {
-  const label = { ok: ["ok", "일치"], mismatch: ["warn", "이름 다름"], none: ["bad", "명단 없음"], empty: ["off", "자료 없음"] };
+  const label = { ok: ["ok", "일치"], mismatch: ["warn", "이름 다름"], none: ["bad", "명단 없음"], empty: ["off", "자료 없음"], other: ["off", "다른 반"] };
   $("#anaBody").innerHTML = ana.groups.map((g, i) => `
     <tr>
-      <td><input type="checkbox" data-i="${i}" ${g.checked ? "checked" : ""} ${g.status === "none" ? "disabled" : ""}></td>
+      <td><input type="checkbox" data-i="${i}" ${g.checked ? "checked" : ""} ${g.status === "none" || g.status === "other" ? "disabled" : ""}></td>
       <td>${g.cls}</td><td>${g.num}</td><td>${esc(g.pdfName)}</td><td>${esc(g.rosterName)}</td>
       <td class="muted">${esc(g.email)}</td><td>${g.pages.map(p => p + 1).join(",")}</td>
       <td><span class="pill ${label[g.status][0]}">${label[g.status][1]}</span></td>
     </tr>`).join("");
   $("#anaBody").querySelectorAll("input[data-i]").forEach(c => c.onchange = () => { ana.groups[+c.dataset.i].checked = c.checked; });
-  $("#chkAll").checked = ana.groups.every(g => g.checked || g.status === "none");
+  $("#chkAll").checked = ana.groups.every(g => g.checked || g.status === "none" || g.status === "other");
 }
-$("#chkAll").onchange = e => { ana?.groups.forEach(g => { if (g.status !== "none") g.checked = e.target.checked; }); renderAnaTable(); };
+$("#chkAll").onchange = e => { ana?.groups.forEach(g => { if (g.status !== "none" && g.status !== "other") g.checked = e.target.checked; }); renderAnaTable(); };
 
 $("#btnUpload").onclick = async () => {
   if (!ana) return;
@@ -869,7 +955,8 @@ $("#btnUpload").onclick = async () => {
   const fails = [];
   try {
     const src = await PDFLib.PDFDocument.load(ana.bytes);
-    const batchId = await store.createBatch({ title, kind, classes, count: 0, visible, fileName: ana.fileName, uploader: me.email });
+    const classKeys = [...new Set(sel.map(g => clsKey(g.grade, g.cls)))];
+    const batchId = await store.createBatch({ title, kind, classes, classKeys, count: 0, visible, fileName: ana.fileName, uploader: me.email });
     let ok = 0;
     for (let i = 0; i < sel.length; i++) {
       const g = sel[i];
@@ -911,7 +998,7 @@ async function loadBatches() {
         <td style="white-space:nowrap">
           <button class="small" data-vis="${b.id}">${b.visible ? "비공개로" : "공개하기"}</button>
           <button class="small" data-det="${b.id}">학생 목록</button>
-          <button class="small" data-sheet="${b.id}">서명부</button>
+          <button class="small" data-sheetb="${b.id}">서명부</button>
           <button class="small danger" data-del="${b.id}">삭제</button>
         </td></tr>`).join("")}</tbody></table></div>`;
     const find = id => list.find(b => b.id === id);
@@ -928,7 +1015,7 @@ async function loadBatches() {
       loadBatches();
     });
     box.querySelectorAll("[data-det]").forEach(btn => btn.onclick = () => showBatchDetail(find(btn.dataset.det)));
-    box.querySelectorAll("[data-sheet]").forEach(btn => btn.onclick = () => { openTab("sheet", true); openSheet(btn.dataset.sheet); });
+    box.querySelectorAll("[data-sheetb]").forEach(btn => btn.onclick = () => { openTab("sheet", true); openSheet(btn.dataset.sheetb); });
   } catch (e) { box.innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)); }
 }
 async function showBatchDetail(b) {
@@ -945,6 +1032,44 @@ async function showBatchDetail(b) {
   $("#batchDetail").scrollIntoView({ behavior: "smooth" });
 }
 $("#bdClose").onclick = () => show("#batchDetail", false);
+
+/* ---------- 관리자: 교사 관리 ---------- */
+$("#tCls").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}반</option>`).join("");
+$("#tScope").onchange = () => { const c = $("#tScope").value === "class"; show("#tGradeWrap", c); show("#tClsWrap", c); };
+async function loadTeachers() {
+  const box = $("#tList");
+  box.innerHTML = "불러오는 중…";
+  try {
+    const list = (await store.listTeachers()).sort((a, b) => (a.all ? 0 : a.grade * 100 + a.cls) - (b.all ? 0 : b.grade * 100 + b.cls));
+    const rows = ADMINS.map(e => `<tr><td>${esc(e)}</td><td></td><td><span class="pill ok">관리자</span></td><td class="muted">config.js에서 지정</td></tr>`).join("") +
+      list.map(t => `<tr><td>${esc(t.email)}</td><td>${esc(t.name || "")}</td>
+        <td><span class="pill ${t.all ? "warn" : "sign"}">${t.all ? "전체 반" : `${t.grade}학년 ${t.cls}반 담임`}</span></td>
+        <td><button class="small danger" data-rmt="${esc(t.email)}">삭제</button></td></tr>`).join("");
+    box.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>계정</th><th>이름</th><th>범위</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` +
+      (list.length ? "" : `<p class="muted">아직 추가한 교사가 없어요.</p>`);
+    box.querySelectorAll("[data-rmt]").forEach(b => b.onclick = async () => {
+      if (!confirm(`${b.dataset.rmt} 교사를 삭제할까요?\n이 계정은 더 이상 교사 화면을 쓸 수 없어요.`)) return;
+      b.disabled = true;
+      try { await store.removeTeacher(b.dataset.rmt); } catch (e) { alert("삭제하지 못했어요: " + (e.message || e)); }
+      loadTeachers();
+    });
+  } catch (e) { box.innerHTML = notice("bad", "불러오지 못했어요: " + esc(e.message || e)); }
+}
+$("#btnAddT").onclick = async () => {
+  const email = $("#tEmail").value.trim().toLowerCase();
+  if (!/^[^@\s]+@/.test(email) || !email.endsWith("@" + DOMAIN)) { $("#tMsg").innerHTML = notice("bad", `@${DOMAIN} 학교 계정을 입력해 주세요.`); return; }
+  if (ADMINS.includes(email)) { $("#tMsg").innerHTML = notice("warn", "관리자 계정은 추가하지 않아도 돼요."); return; }
+  const all = $("#tScope").value === "all";
+  const data = all ? { all: true, name: $("#tName").value.trim() } : { all: false, grade: +$("#tGrade").value, cls: +$("#tCls").value, name: $("#tName").value.trim() };
+  $("#btnAddT").disabled = true;
+  try {
+    await store.saveTeacher(email, data);
+    $("#tMsg").innerHTML = notice("ok", `${esc(email)} → ${all ? "전체 반" : `${data.grade}학년 ${data.cls}반 담임`}으로 추가했어요. 그 선생님이 사이트에 로그인하면 바로 교사 화면이 나와요.`);
+    $("#tEmail").value = ""; $("#tName").value = "";
+    loadTeachers();
+  } catch (e) { $("#tMsg").innerHTML = notice("bad", "추가하지 못했어요: " + esc(e.message || e)); }
+  finally { $("#btnAddT").disabled = false; }
+};
 
 /* ---------- 교사: 학생 명단 ---------- */
 async function loadRosterNow() {
@@ -1013,7 +1138,7 @@ $("#btnSaveRoster").onclick = async () => {
   try {
     if (DEMO) {
       show("#demoBanner"); show("#demoLogin");
-      $("#demoAsTeacher").onclick = () => { $("#demoEmail").value = TEACHERS[0] || ""; };
+      $("#demoAsTeacher").onclick = () => { $("#demoEmail").value = ADMINS[0] || ""; };
       $("#demoAsStudent").onclick = () => { $("#demoEmail").value = "2024016@" + DOMAIN; };
       $("#btnLogin").lastChild.textContent = " 데모 로그인";
       store = makeDemo();
