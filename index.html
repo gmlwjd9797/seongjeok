@@ -207,7 +207,11 @@
     <!-- 올린 자료 -->
     <div id="tBatches" class="hidden">
       <div class="card">
-        <h2>올린 자료</h2>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+          <h2 style="margin:0;flex:1">올린 자료</h2>
+          <label id="bFilterWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)">보기
+            <select id="bFilter" style="width:auto"></select></label>
+        </div>
         <div id="batchList" class="muted">불러오는 중…</div>
       </div>
       <div class="card hidden" id="batchDetail">
@@ -763,7 +767,11 @@ async function openSheet(preBatchId) {
   $("#shGrade").innerHTML = (grades.length ? grades : [1, 2, 3]).map(g => `<option value="${g}">${g}학년</option>`).join("");
   if (keepG && grades.includes(+keepG)) $("#shGrade").value = keepG;
   fillClasses();
-  if (!preBatchId && !shClassChosen && shBatches[0]) preBatchId = shBatches[0].id; // 처음엔 가장 최근 자료의 반으로
+  if (!preBatchId && !shClassChosen) { // 처음엔 '올린 자료'에서 고른 반, 없으면 가장 최근 자료의 반으로
+    let f = ""; try { f = localStorage.getItem("batchFilter") || ""; } catch {}
+    const hit = f && !scope() ? shBatches.find(b => (b.classes || []).includes(f)) : null;
+    preBatchId = (hit || shBatches[0])?.id;
+  }
   shClassChosen = true;
   if (preBatchId) {
     const b = shBatches.find(x => x.id === preBatchId);
@@ -1005,8 +1013,22 @@ async function loadBatches() {
   const box = $("#batchList");
   box.innerHTML = "불러오는 중…";
   try {
-    const list = await store.listBatches();
-    if (!list.length) { box.innerHTML = `<p class="muted">아직 올린 자료가 없어요.</p>`; return; }
+    const all = await store.listBatches();
+    // 전체 반을 볼 수 있는 교사(관리자 포함)는 반을 골라서 보기 — 고른 반은 기억
+    const multi = !scope();
+    show("#bFilterWrap", multi);
+    let list = all;
+    if (multi) {
+      const labels = [...new Set(all.flatMap(b => b.classes || []))]
+        .sort((a, b) => (labelToKey(a) || "").localeCompare(labelToKey(b) || "", undefined, { numeric: true }));
+      let f = ""; try { f = localStorage.getItem("batchFilter") || ""; } catch {}
+      if (f && !labels.includes(f)) f = "";
+      $("#bFilter").innerHTML = `<option value="">전체 반</option>` + labels.map(l => `<option ${l === f ? "selected" : ""}>${esc(l)}</option>`).join("");
+      $("#bFilter").value = f;
+      $("#bFilter").onchange = () => { try { localStorage.setItem("batchFilter", $("#bFilter").value); } catch {} loadBatches(); };
+      if (f) list = all.filter(b => (b.classes || []).includes(f));
+    }
+    if (!list.length) { box.innerHTML = `<p class="muted">${all.length ? "이 반에 올린 자료가 없어요." : "아직 올린 자료가 없어요."}</p>`; return; }
     box.innerHTML = `<div class="tbl-wrap"><table>
       <thead><tr><th>제목</th><th>대상</th><th>인원</th><th>올린 날</th><th>상태</th><th></th></tr></thead>
       <tbody>${list.map(b => `<tr>
