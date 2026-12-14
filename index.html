@@ -298,6 +298,7 @@
       </div>
     </div>
   </section>
+  <p class="muted center" style="margin-top:30px;font-size:11px" id="appVer"></p>
 </main>
 
 <!-- PDF 보기 -->
@@ -343,6 +344,7 @@ const PDFJS_BASE = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/";
 pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + "build/pdf.worker.min.mjs";
 const PDF_OPTS = { cMapUrl: PDFJS_BASE + "cmaps/", cMapPacked: true, standardFontDataUrl: PDFJS_BASE + "standard_fonts/" };
 
+const APP_VERSION = "2026-12-14c";
 const CFG = window.APP_CONFIG;
 const DOMAIN = CFG.schoolDomain.toLowerCase();
 const ADMINS = CFG.teachers.map(s => s.trim().toLowerCase()); // config.js의 teachers = 관리자
@@ -362,6 +364,7 @@ const fmtDate = d => d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2
 const rosterKey = (g, c, n) => `${+g}-${+c}-${+n}`;
 
 document.title = CFG.siteTitle;
+$("#appVer").textContent = "버전 " + APP_VERSION;
 $("#siteTitle").textContent = CFG.siteTitle;
 $("#domainHint").textContent = `@${DOMAIN} 계정만 로그인할 수 있어요.`;
 
@@ -449,18 +452,22 @@ async function makeFirebase() {
     },
     async deleteBatch(batchId) {
       const sc = scope();
-      const [reps, sigs] = await Promise.all([this.batchReports(batchId), this.batchSignatures(batchId)]);
+      const step = async (name, fn) => { try { return await fn(); } catch (e) { throw new Error(`[${name}] ${e.message || e}`); } };
+      const reps = await step("1 학생 목록 읽기", () => this.batchReports(batchId));
+      const sigs = await step("2 서명 목록 읽기", () => this.batchSignatures(batchId));
       // 서명은 실제로 있는 것만 지움 (없는 문서를 지우려 하면 담임 권한 확인이 실패함)
-      await inChunks(sigs, 400, (b, x) => b.delete(F.doc(db, "signatures", x.id)));
-      await inChunks(reps, 200, (b, r) => { b.delete(F.doc(db, "reportFiles", r.id)); b.delete(F.doc(db, "reports", r.id)); });
+      await step("3 서명 지우기", () => inChunks(sigs, 400, (b, x) => b.delete(F.doc(db, "signatures", x.id))));
+      // 담임 권한은 PDF마다 '우리 반 학생 것인지' 확인하는데, Firebase는 한 번에 확인 20건까지만 허용 → 담임은 5명씩 나눠 지움
+      await step("4 학생 PDF 지우기", () => inChunks(reps, sc ? 5 : 200, (b, r) => b.delete(F.doc(db, "reportFiles", r.id))));
+      await step("5 학생 자료 지우기", () => inChunks(reps, 400, (b, r) => b.delete(F.doc(db, "reports", r.id))));
       const ref = F.doc(db, "batches", batchId);
-      const cur = (await F.getDoc(ref)).data() || {};
+      const cur = (await step("6 자료 정보 읽기", () => F.getDoc(ref))).data() || {};
       const keys = cur.classKeys || [];
-      if (!sc || keys.length <= 1) { await F.deleteDoc(ref); return; }
+      if (!sc || keys.length <= 1) { await step(`7 자료 묶음 지우기 (${keys.join(",") || "반 정보 없음"})`, () => F.deleteDoc(ref)); return; }
       // 여러 반이 함께 올라간 자료면, 담임은 자기 반 몫만 빼기
       const my = clsKey(sc.grade, sc.cls), myLabel = `${sc.grade}학년 ${sc.cls}반`;
-      await F.updateDoc(ref, { classKeys: keys.filter(k => k !== my), classes: (cur.classes || []).filter(l => l !== myLabel),
-        count: Math.max(0, (cur.count || 0) - reps.length) });
+      await step("7 자료 묶음에서 우리 반 빼기", () => F.updateDoc(ref, { classKeys: keys.filter(k => k !== my),
+        classes: (cur.classes || []).filter(l => l !== myLabel), count: Math.max(0, (cur.count || 0) - reps.length) }));
     },
     async mySignatures(email) {
       const s = await F.getDocs(F.query(col("signatures"), F.where("email", "==", email)));
