@@ -246,7 +246,7 @@
         <div class="stat" id="shStat"></div>
         <div id="shUnsigned" class="muted" style="margin-bottom:10px"></div>
         <button class="primary" id="btnPrint">인쇄 / PDF로 저장</button>
-        <p class="muted" style="margin:10px 0 0">빈 서명 칸을 누르면 ‘위탁’ 같은 메모를 넣거나 지울 수 있어요(반별 저장). <b>서명된 칸을 누르면 서명을 지워</b> 학생이 다시 서명하게 할 수 있어요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
+        <p class="muted" style="margin:10px 0 0">서명 안 된 칸을 누르면 ‘위탁’ 같은 메모를 넣거나, 그냥 Enter로 <b>빈칸</b>으로 만들 수 있어요(반별 저장, ‘담임확인’ 입력 시 원래대로). <b>서명된 칸을 누르면 서명을 지워</b> 학생이 다시 서명하게 할 수 있어요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
       </div>
       <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
     </div>
@@ -822,8 +822,8 @@ async function renderSheet() {
   const rows = Math.ceil(maxNum / 2);
   const fill = !!batchId && $("#shFill").checked;
   const cell = n => {
-    const s = byNum.get(n), sg = s && sigBy.get(s.email), note = notes[n] || "";
-    const inner = sg ? `<img src="${sg.img}" alt="서명">` : note ? esc(note) : (fill && s ? "담임확인" : "");
+    const s = byNum.get(n), sg = s && sigBy.get(s.email), hasNote = n in notes, note = hasNote ? notes[n] : "";
+    const inner = sg ? `<img src="${sg.img}" alt="서명">` : hasNote ? esc(note) : (fill && s ? "담임확인" : "");
     return `<td>${n}</td><td class="nm">${esc(s?.name || "")}</td><td class="sig" data-n="${n}" title="${sg ? "눌러서 서명 지우기" : "눌러서 메모"}">${inner}</td>`;
   };
   let body = "";
@@ -849,14 +849,15 @@ async function renderSheet() {
       try { await store.deleteSignature(sg.id); } catch (e) { alert("지우지 못했어요: " + (e.message || e)); }
       renderSheet(); return;
     }
-    const v = prompt(`${n}번 ${s?.name || ""} 서명 칸 메모 (예: 위탁, 전출). 비우면 지워져요.`, notes[n] || "");
+    const v = prompt(`${n}번 ${s?.name || ""} 서명 칸\n· 위탁, 전출 등 입력 → 그 글자로 표시\n· 아무것도 안 쓰고 확인(Enter) → 빈칸\n· ‘담임확인’ 입력 → 원래대로(담임확인)`, (n in notes) ? notes[n] : "");
     if (v === null) return;
-    if (v.trim()) notes[n] = v.trim(); else delete notes[n];
+    const t = v.trim();
+    if (t === "담임확인") delete notes[n]; else notes[n] = t; // "" = 빈칸으로 출력
     try { await store.saveNotes(noteKey, notes); } catch (e) { alert("메모를 저장하지 못했어요: " + (e.message || e)); }
     renderSheet();
   });
   const signedN = studs.filter(s => sigBy.has(s.email)).length;
-  const unsigned = studs.filter(s => !sigBy.has(s.email) && !notes[s.num]);
+  const unsigned = studs.filter(s => !sigBy.has(s.email) && !(s.num in notes));
   $("#shStat").innerHTML = batchId
     ? `<div>학생<b>${studs.length}명</b></div><div>서명 완료<b>${signedN}명</b></div><div>메모<b>${Object.keys(notes).length}건</b></div><div>미서명<b>${unsigned.length}명</b></div>`
     : `<div>학생<b>${studs.length}명</b></div><div class="muted">자료를 고르면 학생 서명이 채워져요</div>`;
