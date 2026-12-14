@@ -448,11 +448,19 @@ async function makeFirebase() {
       await F.updateDoc(F.doc(db, "batches", batchId), { visible });
     },
     async deleteBatch(batchId) {
-      const reps = await this.batchReports(batchId);
-      await inChunks(reps, 150, (b, r) => {
-        b.delete(F.doc(db, "reports", r.id)); b.delete(F.doc(db, "reportFiles", r.id)); b.delete(F.doc(db, "signatures", r.id));
-      });
-      await F.deleteDoc(F.doc(db, "batches", batchId));
+      const sc = scope();
+      const [reps, sigs] = await Promise.all([this.batchReports(batchId), this.batchSignatures(batchId)]);
+      // 서명은 실제로 있는 것만 지움 (없는 문서를 지우려 하면 담임 권한 확인이 실패함)
+      await inChunks(sigs, 400, (b, x) => b.delete(F.doc(db, "signatures", x.id)));
+      await inChunks(reps, 200, (b, r) => { b.delete(F.doc(db, "reportFiles", r.id)); b.delete(F.doc(db, "reports", r.id)); });
+      const ref = F.doc(db, "batches", batchId);
+      const cur = (await F.getDoc(ref)).data() || {};
+      const keys = cur.classKeys || [];
+      if (!sc || keys.length <= 1) { await F.deleteDoc(ref); return; }
+      // 여러 반이 함께 올라간 자료면, 담임은 자기 반 몫만 빼기
+      const my = clsKey(sc.grade, sc.cls), myLabel = `${sc.grade}학년 ${sc.cls}반`;
+      await F.updateDoc(ref, { classKeys: keys.filter(k => k !== my), classes: (cur.classes || []).filter(l => l !== myLabel),
+        count: Math.max(0, (cur.count || 0) - reps.length) });
     },
     async mySignatures(email) {
       const s = await F.getDocs(F.query(col("signatures"), F.where("email", "==", email)));
@@ -506,7 +514,15 @@ function makeDemo() {
     async listBatches() { const sc = scope(); return [...batches].map(([k, b]) => ({ id: k, ...b })).filter(b => !sc || (b.classKeys || []).includes(clsKey(sc.grade, sc.cls))).reverse(); },
     async batchReports(bid) { const sc = scope(); return [...reports].filter(([, r]) => r.batchId === bid && (!sc || (r.grade === sc.grade && r.cls === sc.cls))).map(([k, r]) => ({ id: k, ...r })); },
     async setVisible(bid, v) { for (const r of reports.values()) if (r.batchId === bid) r.visible = v; batches.get(bid).visible = v; },
-    async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); sigs.delete(k); } batches.delete(bid); },
+    async deleteBatch(bid) {
+      const sc = scope(), mine = r => !sc || (r.grade === sc.grade && r.cls === sc.cls);
+      let n = 0;
+      for (const [k, r] of reports) if (r.batchId === bid && mine(r)) { reports.delete(k); files.delete(k); sigs.delete(k); n++; }
+      const b = batches.get(bid), keys = b.classKeys || [];
+      if (!sc || keys.length <= 1) { batches.delete(bid); return; }
+      const my = clsKey(sc.grade, sc.cls);
+      b.classKeys = keys.filter(k => k !== my); b.classes = (b.classes || []).filter(l => l !== `${sc.grade}학년 ${sc.cls}반`); b.count = Math.max(0, (b.count || 0) - n);
+    },
     async mySignatures(e) { return [...sigs].filter(([, x]) => x.email === e).map(([k, x]) => ({ id: k, ...x })); },
     async deleteSignature(id) { sigs.delete(id); },
     async saveSignature(r, img) { sigs.set(r.id, { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num, name: r.name, img, signedAt: new Date() }); },
@@ -1049,7 +1065,9 @@ async function loadBatches() {
     });
     box.querySelectorAll("[data-del]").forEach(btn => btn.onclick = async () => {
       const b = find(btn.dataset.del);
-      if (!confirm(`‘${b.title}’ (${(b.classes || []).join(", ")}) 자료를 삭제할까요?\n학생들도 더 이상 볼 수 없게 됩니다.`)) return;
+      const sc = scope(), multiCls = sc && (b.classKeys || []).length > 1;
+      const target = multiCls ? `${sc.grade}학년 ${sc.cls}반` : (b.classes || []).join(", ");
+      if (!confirm(`‘${b.title}’ (${target}) 자료를 삭제할까요?\n학생 서명도 함께 지워지고, 학생들도 더 이상 볼 수 없게 됩니다.`)) return;
       btn.disabled = true; btn.textContent = "삭제 중…";
       try { await store.deleteBatch(b.id); } catch (e) { alert("삭제하지 못했어요: " + (e.message || e)); }
       loadBatches();
