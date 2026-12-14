@@ -246,7 +246,7 @@
         <div class="stat" id="shStat"></div>
         <div id="shUnsigned" class="muted" style="margin-bottom:10px"></div>
         <button class="primary" id="btnPrint">인쇄 / PDF로 저장</button>
-        <p class="muted" style="margin:10px 0 0">서명 칸을 누르면 ‘위탁’ 같은 메모를 넣거나 지울 수 있어요. 메모는 반별로 저장돼요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
+        <p class="muted" style="margin:10px 0 0">빈 서명 칸을 누르면 ‘위탁’ 같은 메모를 넣거나 지울 수 있어요(반별 저장). <b>서명된 칸을 누르면 서명을 지워</b> 학생이 다시 서명하게 할 수 있어요. PDF로 저장하려면 인쇄 창에서 프린터를 ‘PDF로 저장’으로 고르세요.</p>
       </div>
       <div class="sheet-wrap"><div class="sheet" id="sheet"></div></div>
     </div>
@@ -307,7 +307,7 @@
   </div>
   <div class="mbody" id="vBody"></div>
   <div class="vsignbar hidden" id="vSignBar">
-    <div>성적을 확인했으면 아래 버튼을 눌러 서명해 주세요</div>
+    <div id="vSignMsg">성적을 확인했으면 아래 버튼을 눌러 서명해 주세요</div>
     <button class="primary" id="vSign2">✍️ 확인했어요 · 서명하기</button>
   </div>
   <div class="vhint">글씨가 작으면 ＋ 버튼이나 두 손가락으로 확대하세요</div>
@@ -454,6 +454,7 @@ async function makeFirebase() {
       const s = await F.getDocs(F.query(col("signatures"), F.where("email", "==", email)));
       return s.docs.map(d => ({ id: d.id, ...d.data() }));
     },
+    async deleteSignature(id) { await F.deleteDoc(F.doc(db, "signatures", id)); },
     async saveSignature(r, img) {
       await F.setDoc(F.doc(db, "signatures", r.id), { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num,
         name: r.name, img, signedAt: F.serverTimestamp() });
@@ -503,6 +504,7 @@ function makeDemo() {
     async setVisible(bid, v) { for (const r of reports.values()) if (r.batchId === bid) r.visible = v; batches.get(bid).visible = v; },
     async deleteBatch(bid) { for (const [k, r] of reports) if (r.batchId === bid) { reports.delete(k); files.delete(k); sigs.delete(k); } batches.delete(bid); },
     async mySignatures(e) { return [...sigs].filter(([, x]) => x.email === e).map(([k, x]) => ({ id: k, ...x })); },
+    async deleteSignature(id) { sigs.delete(id); },
     async saveSignature(r, img) { sigs.set(r.id, { email: r.email, batchId: r.batchId, grade: r.grade, cls: r.cls, num: r.num, name: r.name, img, signedAt: new Date() }); },
     async batchSignatures(bid) { const sc = scope(); return [...sigs].filter(([, x]) => x.batchId === bid && (!sc || (x.grade === sc.grade && x.cls === sc.cls))).map(([k, x]) => ({ id: k, ...x })); },
     async getNotes(k) { return { ...(notes.get(k) || {}) }; },
@@ -631,7 +633,7 @@ async function openViewer(reportId, title, report = null) {
     viewerDoc = await pdfjsLib.getDocument({ data: bytes, ...PDF_OPTS }).promise;
     viewerScale = 1;
     await renderViewer();
-    if (report && !report.signed) { show("#vSign"); show("#vSignBar"); }
+    if (report) setSignUI(report.signed);
   } catch (e) {
     $("#vBody").innerHTML = notice("bad", "열지 못했어요: " + esc(e.message || e));
   }
@@ -711,6 +713,14 @@ function exportSignature() {
   const o = out.getContext("2d"); o.imageSmoothingQuality = "high"; o.drawImage(pad, x0, y0, w, h, 0, 0, out.width, out.height);
   return out.toDataURL("image/png");
 }
+function setSignUI(signed) {
+  show("#vSign"); show("#vSignBar");
+  $("#vSign").textContent = signed ? "다시 서명" : "확인 서명";
+  $("#vSign").classList.toggle("primary", !signed);
+  $("#vSign2").innerHTML = signed ? "✍️ 다시 서명하기" : "✍️ 확인했어요 · 서명하기";
+  $("#vSign2").classList.toggle("primary", !signed);
+  $("#vSignMsg").innerHTML = signed ? "<b style=\"color:var(--accent)\">✓ 이미 확인 서명했어요.</b> 서명을 고치려면 다시 서명하세요." : "성적을 확인했으면 아래 버튼을 눌러 서명해 주세요";
+}
 $("#vSign").onclick = () => {
   if (!viewerReport) return;
   $("#sigStmt").textContent = statementFor(viewerReport);
@@ -728,7 +738,7 @@ $("#sigSave").onclick = async () => {
   try {
     await store.saveSignature(viewerReport, img);
     viewerReport.signed = true;
-    show("#sigModal", false); show("#vSign", false); show("#vSignBar", false); show("#vSignBar", false);
+    show("#sigModal", false); setSignUI(true);
     $("#vTitle").textContent = viewerReport.title + " ✓ 서명 완료";
     loadStudent();
   } catch (e) { $("#sigMsg").innerHTML = notice("bad", "저장하지 못했어요: " + esc(e.message || e)); }
@@ -736,7 +746,7 @@ $("#sigSave").onclick = async () => {
 };
 
 /* ---------- 교사: 서명부 ---------- */
-let shBatches = [], shReady = false, shRenderSeq = 0;
+let shBatches = [], shReady = false, shRenderSeq = 0, shClassChosen = false;
 async function openSheet(preBatchId) {
   const [roster, batches] = await Promise.all([getRoster(true), store.listBatches()]);
   shBatches = batches;
@@ -753,6 +763,8 @@ async function openSheet(preBatchId) {
   $("#shGrade").innerHTML = (grades.length ? grades : [1, 2, 3]).map(g => `<option value="${g}">${g}학년</option>`).join("");
   if (keepG && grades.includes(+keepG)) $("#shGrade").value = keepG;
   fillClasses();
+  if (!preBatchId && !shClassChosen && shBatches[0]) preBatchId = shBatches[0].id; // 처음엔 가장 최근 자료의 반으로
+  shClassChosen = true;
   if (preBatchId) {
     const b = shBatches.find(x => x.id === preBatchId);
     const m = (b?.classes || [])[0]?.match(/(\d)학년\s*(\d+)반/);
@@ -812,7 +824,7 @@ async function renderSheet() {
   const cell = n => {
     const s = byNum.get(n), sg = s && sigBy.get(s.email), note = notes[n] || "";
     const inner = sg ? `<img src="${sg.img}" alt="서명">` : note ? esc(note) : (fill && s ? "담임확인" : "");
-    return `<td>${n}</td><td class="nm">${esc(s?.name || "")}</td><td class="sig" data-n="${n}" title="${sg ? "서명함" : "눌러서 메모"}">${inner}</td>`;
+    return `<td>${n}</td><td class="nm">${esc(s?.name || "")}</td><td class="sig" data-n="${n}" title="${sg ? "눌러서 서명 지우기" : "눌러서 메모"}">${inner}</td>`;
   };
   let body = "";
   for (let i = 1; i <= rows; i++) {
@@ -831,7 +843,12 @@ async function renderSheet() {
     </table>`;
   $("#sheet").querySelectorAll("td.sig").forEach(td => td.onclick = async () => {
     const n = +td.dataset.n, s = byNum.get(n);
-    if (s && sigBy.get(s.email)) { alert(`${s.name} 학생은 서명했어요.`); return; }
+    const sg = s && sigBy.get(s.email);
+    if (sg) {
+      if (!confirm(`${n}번 ${s.name} 학생의 서명을 지울까요?\n지우면 학생 화면에 다시 ‘확인 후 서명해 주세요’가 떠서 새로 서명할 수 있어요.`)) return;
+      try { await store.deleteSignature(sg.id); } catch (e) { alert("지우지 못했어요: " + (e.message || e)); }
+      renderSheet(); return;
+    }
     const v = prompt(`${n}번 ${s?.name || ""} 서명 칸 메모 (예: 위탁, 전출). 비우면 지워져요.`, notes[n] || "");
     if (v === null) return;
     if (v.trim()) notes[n] = v.trim(); else delete notes[n];
